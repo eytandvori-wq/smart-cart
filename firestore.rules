@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // רק שני המיילים האלה יכולים לקרוא ולכתוב. החליפו בכתובות ה-Gmail שלכם.
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['YOUR_EMAIL@gmail.com', 'WIFE_EMAIL@gmail.com'];
+    }
+    match /households/{household}/{document=**} {
+      allow read, write: if isFamily();
+    }
+  }
+}

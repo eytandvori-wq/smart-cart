@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <title>הסל שלנו</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🛒 הסל שלנו</h1>
+    <nav id="tabs" hidden>
+      <button data-tab="list" class="active">רשימה</button>
+      <button data-tab="split">לפי סופר</button>
+      <button data-tab="settings">הגדרות</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="view-setup" class="view" hidden>
+      <div class="card">
+        <h2>כמעט מוכן</h2>
+        <p>צריך להדביק את הגדרות Firebase בקובץ <code>app/firebase-config.js</code>. ההוראות המלאות בקובץ README שבמאגר.</p>
+      </div>
+    </section>
+
+    <section id="view-login" class="view" hidden>
+      <div class="card center">
+        <p>רשימת הקניות המשותפת של הבית.</p>
+        <button id="btn-login" class="primary big">כניסה עם Google</button>
+        <p id="login-error" class="error"></p>
+      </div>
+    </section>
+
+    <section id="view-list" class="view" hidden>
+      <form id="add-form" autocomplete="off">
+        <input id="add-name" placeholder="מה צריך לקנות?" enterkeyhint="done">
+        <input id="add-qty" type="number" min="1" value="1" inputmode="numeric" aria-label="כמות">
+        <button class="primary" aria-label="הוסף">+</button>
+      </form>
+      <ul id="suggest" class="suggest" hidden></ul>
+      <div class="actions">
+        <button id="btn-photo" class="secondary">📷 צילום מוצר</button>
+        <button id="btn-receipt" class="secondary">🧾 סריקת קבלה</button>
+      </div>
+      <ul id="items" class="items"></ul>
+      <p id="empty" class="muted center" hidden>הרשימה ריקה 🎉</p>
+    </section>
+
+    <section id="view-split" class="view" hidden>
+      <div id="chain-toggles" class="chips"></div>
+      <div id="split"></div>
+    </section>
+
+    <section id="view-settings" class="view" hidden>
+      <div class="card">
+        <h2>זיהוי תמונות (Claude)</h2>
+        <p class="muted">מפתח API מ-console.anthropic.com. נשמר פעם אחת ומשותף לשניכם.</p>
+        <form id="key-form">
+          <input id="api-key" type="password" placeholder="sk-ant-..." autocomplete="off" dir="ltr">
+          <button class="primary">שמירה</button>
+        </form>
+        <p id="key-status" class="muted"></p>
+      </div>
+      <div class="card">
+        <h2>מחירים</h2>
+        <p id="prices-info" class="muted">טוען...</p>
+      </div>
+      <div class="card">
+        <p id="who" class="muted"></p>
+        <button id="btn-logout" class="secondary">התנתקות</button>
+      </div>
+    </section>
+  </main>
+
+  <input id="file-photo" type="file" accept="image/*" capture="environment" hidden>
+  <input id="file-receipt" type="file" accept="image/*" capture="environment" hidden>
+
+  <dialog id="dlg"><form method="dialog" id="dlg-body"></form></dialog>
+  <div id="busy" hidden><div class="spinner"></div><p id="busy-text"></p></div>
+  <div id="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
