@@ -1,10 +1,9 @@
 {
-  "chains": ["shufersal", "victory", "carrefour", "keshet"],
+  "chains": ["shufersal", "victory", "carrefour"],
   "towns": ["חריש", "כפר קרע", "עין שמר", "פרדס חנה", "כרכור", "חדרה", "קציר", "אום אל פחם", "באקה", "זכרון יעקב", "נתניה"],
   "stores": {
     "shufersal": null,
     "victory": null,
-    "carrefour": null,
-    "keshet": null
+    "carrefour": null
   }
 }
