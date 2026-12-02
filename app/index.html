@@ -44,8 +44,9 @@
       </form>
       <ul id="suggest" class="suggest" hidden></ul>
       <div class="actions">
-        <button id="btn-photo" class="secondary">📷 צילום מוצר</button>
-        <button id="btn-receipt" class="secondary">🧾 סריקת קבלה</button>
+        <button id="btn-voice" class="secondary">🎤 הקלטה</button>
+        <button id="btn-photo" class="secondary">📷 צילום</button>
+        <button id="btn-receipt" class="secondary">🧾 קבלה</button>
       </div>
       <ul id="items" class="items"></ul>
       <p id="empty" class="muted center" hidden>הרשימה ריקה 🎉</p>
@@ -83,6 +84,14 @@
   <dialog id="dlg"><form method="dialog" id="dlg-body"></form></dialog>
   <div id="busy" hidden><div class="spinner"></div><p id="busy-text"></p></div>
   <div id="toast" hidden></div>
+  <div id="rec" hidden>
+    <div class="rec-box">
+      <div class="mic">🎤</div>
+      <p class="muted">אמרו את המוצרים, אחד אחרי השני...</p>
+      <p id="rec-text"></p>
+      <menu><button id="rec-done" class="primary">סיום</button><button id="rec-cancel">ביטול</button></menu>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>

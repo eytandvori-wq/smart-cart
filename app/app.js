@@ -8,7 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { PriceDB, splitByStore } from "./logic.js";
-import { imageToBase64, identifyProduct, matchReceipt } from "./ai.js";
+import { imageToBase64, identifyProduct, matchReceipt, parseSpokenList } from "./ai.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -325,6 +325,72 @@ $("#file-receipt").addEventListener("change", async (e) => {
     toast("שגיאה בקריאת הקבלה: " + esc(err.message), 8000);
   }
 });
+
+// ------------------------------------------------------------ voice
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recFinal = [], recOn = false;
+
+$("#btn-voice").onclick = () => {
+  if (!SR) return toast("הדפדפן לא תומך בהקלטה קולית. נסו ב-Chrome.", 6000);
+  recFinal = [];
+  recOn = true;
+  $("#rec-text").textContent = "";
+  $("#rec").hidden = false;
+  rec = new SR();
+  rec.lang = "he-IL";
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.onresult = (e) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript.trim();
+      if (e.results[i].isFinal) { if (t) recFinal.push(t); } else interim += " " + t;
+    }
+    $("#rec-text").innerHTML = esc(recFinal.join(" · ")) + ` <span class="interim">${esc(interim)}</span>`;
+  };
+  rec.onerror = (e) => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      recOn = false; $("#rec").hidden = true;
+      toast("אין הרשאה למיקרופון. אשרו גישה למיקרופון בהגדרות הדפדפן.", 8000);
+    }
+  };
+  // Android stops listening after a pause — keep going until the user taps "סיום"
+  rec.onend = () => { if (recOn) { try { rec.start(); } catch {} } };
+  rec.start();
+};
+$("#rec-cancel").onclick = () => { recOn = false; rec?.abort(); $("#rec").hidden = true; };
+$("#rec-done").onclick = async () => {
+  recOn = false;
+  rec?.stop();
+  $("#rec").hidden = true;
+  await new Promise((r) => setTimeout(r, 400)); // let the last words arrive
+  const text = recFinal.join(" ").trim();
+  if (!text) return toast("לא נקלט דיבור, נסו שוב");
+  let list;
+  if (apiKey) {
+    try { busy("מסדר את הרשימה..."); list = await parseSpokenList(apiKey, text); }
+    catch (err) { toast("שגיאה בעיבוד: " + esc(err.message), 6000); }
+    finally { busy(); }
+  }
+  // without Claude: every pause in speech is one item
+  if (!list) list = recFinal.map((t) => ({ name: t, qty: 1 }));
+  list = list.filter((x) => x.name && x.name.trim());
+  if (!list.length) return toast("לא זוהו מוצרים");
+  dialog(`
+    <h2>להוסיף לרשימה?</h2>
+    <p class="muted">"${esc(text)}"</p>
+    ${list.map((x, i) => `<div class="opt voice-row">
+        <input type="checkbox" name="on" value="${i}" checked>
+        <input name="name${i}" value="${esc(x.name)}">
+        <input name="qty${i}" type="number" min="1" value="${x.qty || 1}" class="qty-in">
+      </div>`).join("")}
+    <menu><button value="ok" class="primary">הוספה</button><button value="cancel">ביטול</button></menu>`,
+  async (fd) => {
+    const on = fd.getAll("on");
+    for (const i of on) await addItem(fd.get("name" + i), fd.get("qty" + i));
+    toast(`נוספו ${on.length} פריטים ✓`);
+  });
+};
 
 // ------------------------------------------------------------ settings
 $("#key-form").addEventListener("submit", async (e) => {

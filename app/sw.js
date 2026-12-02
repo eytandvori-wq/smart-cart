@@ -1,5 +1,5 @@
 // Offline support: app files cache-first, price data network-first.
-const CACHE = "smart-cart-v1";
+const CACHE = "smart-cart-v2";
 const SHELL = ["./", "index.html", "style.css", "app.js", "logic.js", "ai.js", "firebase-config.js", "manifest.webmanifest", "icons/icon.svg"];
 
 self.addEventListener("install", (e) => {

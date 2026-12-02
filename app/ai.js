@@ -27,12 +27,12 @@ async function askJSON(apiKey, imageB64, prompt, schema, effort) {
     messages: [{
       role: "user",
       content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: imageB64 } },
+        ...(imageB64 ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: imageB64 } }] : []),
         { type: "text", text: prompt },
       ],
     }],
   });
-  if (res.stop_reason === "refusal") throw new Error("Claude סירב לעבד את התמונה");
+  if (res.stop_reason === "refusal") throw new Error("Claude סירב לעבד את הבקשה");
   if (res.stop_reason === "max_tokens") throw new Error("התשובה נקטעה, נסו שוב");
   const text = res.content.filter((b) => b.type === "text").map((b) => b.text).join("");
   return JSON.parse(text);
@@ -91,4 +91,36 @@ export function matchReceipt(apiKey, imageB64, items) {
     "confidence=high כשברור שזה אותו מוצר, medium כשסביר, low כשזה ניחוש.\n\n" +
     "רשימת הקניות (item_id<TAB>שם):\n" + list,
     RECEIPT_SCHEMA, "medium");
+}
+
+const SPOKEN_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["items"],
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "qty"],
+        properties: {
+          name: { type: "string", description: "שם המוצר בעברית, קצר, בלי הכמות" },
+          qty: { type: "integer", description: "כמות; 1 אם לא נאמרה" },
+        },
+      },
+    },
+  },
+};
+
+/** Split a dictated (speech-to-text) shopping list into items. */
+export async function parseSpokenList(apiKey, transcript) {
+  const r = await askJSON(apiKey, null,
+    "זה תמלול של הקלטה קולית שבה מישהו מכתיב פריטים לרשימת קניות של בית בישראל. " +
+    "התמלול הוא בלי סימני פיסוק, ולכן פרק אותו לפריטים נפרדים. שמור על צירופים שהם מוצר אחד " +
+    "(למשל 'חלב סויה', 'נייר טואלט', 'שמנת מתוקה'). תקן שגיאות תמלול ברורות. " +
+    "אם נאמרה כמות ('שני חלב', 'שלוש חבילות ביצים') שים אותה ב-qty. התעלם ממילות קישור ומילים כמו 'וגם', 'אה', 'וכו'.\n\n" +
+    "התמלול:\n" + transcript,
+    SPOKEN_SCHEMA, "low");
+  return r.items;
 }
