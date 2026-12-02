@@ -1,11 +1,9 @@
-// הדביקו כאן את ההגדרות מ-Firebase Console:
-// Project settings → General → Your apps → Web app → SDK setup and configuration → Config
-// (המפתחות האלה אינם סודיים — האבטחה נעשית בכללי Firestore ב-firestore.rules)
+// הגדרות Firebase של הפרויקט (לא סודיות: ההגנה נעשית בכללי Firestore שב-firestore.rules)
 export const firebaseConfig = {
-  apiKey: "PASTE_HERE",
-  authDomain: "PASTE_HERE.firebaseapp.com",
-  projectId: "PASTE_HERE",
-  storageBucket: "PASTE_HERE.appspot.com",
-  messagingSenderId: "PASTE_HERE",
-  appId: "PASTE_HERE",
+  apiKey: "AIzaSyBlLCY_wht03N-fqW8G3yF76W86KqYU6fw",
+  authDomain: "smart-cart-a6c0c.firebaseapp.com",
+  projectId: "smart-cart-a6c0c",
+  storageBucket: "smart-cart-a6c0c.firebasestorage.app",
+  messagingSenderId: "310068909984",
+  appId: "1:310068909984:web:d79e2bf46034446bd336c5",
 };
