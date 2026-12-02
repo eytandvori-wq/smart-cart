@@ -41,8 +41,17 @@ async function askJSON(apiKey, imageB64, prompt, schema, effort) {
 const PRODUCT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "brand", "size", "barcode", "search_query"],
+  required: ["kind", "name", "brand", "size", "barcode", "search_query", "items"],
   properties: {
+    kind: { type: "string", enum: ["product", "list"], description: "product = צילום של מוצר; list = צילום/צילום מסך של רשימת קניות (כתב יד, פתק, אפליקציה)" },
+    items: {
+      type: "array",
+      description: "רק כש-kind=list: הפריטים ברשימה",
+      items: {
+        type: "object", additionalProperties: false, required: ["name", "qty"],
+        properties: { name: { type: "string" }, qty: { type: "integer" } },
+      },
+    },
     name: { type: "string", description: "שם קצר לרשימת קניות בעברית, למשל 'חלב תנובה 3% 1 ליטר'" },
     brand: { type: "string" },
     size: { type: "string" },
@@ -53,8 +62,13 @@ const PRODUCT_SCHEMA = {
 
 export function identifyProduct(apiKey, imageB64) {
   return askJSON(apiKey, imageB64,
-    "זהו מוצר שאנחנו רוצים להוסיף לרשימת הקניות של הבית בישראל. זהה את המוצר מהתמונה " +
-    "(שם, יצרן, גודל אריזה, וברקוד אם רואים אותו). אם בתמונה יש מוצר ריק או חלק מאריזה, זהה את המוצר עצמו.",
+    "התמונה היא אחד משניים:\n" +
+    "1. מוצר שאנחנו רוצים להוסיף לרשימת הקניות של הבית בישראל (kind=product): זהה את המוצר " +
+    "(שם, יצרן, גודל אריזה, וברקוד אם רואים אותו). אם בתמונה יש מוצר ריק או חלק מאריזה, זהה את המוצר עצמו. items ריק.\n" +
+    "2. רשימת קניות — פתק, כתב יד או צילום מסך של אפליקציה (kind=list): העתק כל פריט ל-items. " +
+    "דלג על כותרות (למשל 'סופר', 'ירקות ופירות', שם של חנות). אם פריט נמצא תחת כותרת של חנות שאינה סופרמרקט " +
+    "(למשל חנות כלי בית או קצביה), הוסף את שם החנות בסוגריים אחרי שם הפריט. שמור הערות קצרות של הכותב בסוגריים " +
+    "(למשל 'לוטוס (אם יש מבצע)'), והורד סימני שאלה. כמות 1 אם לא כתוב. בשדות של מוצר בודד השאר מחרוזות ריקות.",
     PRODUCT_SCHEMA, "low");
 }
 

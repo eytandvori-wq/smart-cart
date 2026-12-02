@@ -267,9 +267,10 @@ $("#file-photo").addEventListener("change", async (e) => {
   e.target.value = "";
   if (!file) return;
   try {
-    busy("מזהה את המוצר...");
-    const r = await identifyProduct(apiKey, await imageToBase64(file));
+    busy("מזהה...");
+    const r = await identifyProduct(apiKey, await imageToBase64(file, 2000));
     busy();
+    if (r.kind === "list") return addListDialog(r.items, "");
     let cands = [];
     if (prices) {
       const byCode = prices.get(r.barcode);
@@ -328,25 +329,33 @@ $("#file-receipt").addEventListener("change", async (e) => {
 
 // ------------------------------------------------------------ voice
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, recFinal = [], recOn = false;
+let rec = null, recOn = false, segments = [], session = "", interim = "", recEnded = null;
 
-$("#btn-voice").onclick = () => {
-  if (!SR) return toast("הדפדפן לא תומך בהקלטה קולית. נסו ב-Chrome.", 6000);
-  recFinal = [];
-  recOn = true;
-  $("#rec-text").textContent = "";
-  $("#rec").hidden = false;
+// Android Chrome repeats earlier words inside later results ("חלב", "חלב ביצים"...) — merge without duplicates
+function merge(acc, t) {
+  if (!acc) return t;
+  if (t.startsWith(acc)) return t;
+  if (acc.includes(t)) return acc;
+  return acc + " " + t;
+}
+function showRec() {
+  $("#rec-text").innerHTML = esc([...segments, session].filter(Boolean).join(" · ")) + ` <span class="interim">${esc(interim)}</span>`;
+}
+function startSession() {
   rec = new SR();
   rec.lang = "he-IL";
-  rec.continuous = true;
+  rec.continuous = false; // one utterance per session is the most reliable on Android; we restart after each
   rec.interimResults = true;
+  session = ""; interim = "";
   rec.onresult = (e) => {
-    let interim = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
+    let fin = "", tmp = "";
+    for (let i = 0; i < e.results.length; i++) {
       const t = e.results[i][0].transcript.trim();
-      if (e.results[i].isFinal) { if (t) recFinal.push(t); } else interim += " " + t;
+      if (!t) continue;
+      if (e.results[i].isFinal) fin = merge(fin, t); else tmp = merge(tmp, t);
     }
-    $("#rec-text").innerHTML = esc(recFinal.join(" · ")) + ` <span class="interim">${esc(interim)}</span>`;
+    session = fin; interim = tmp;
+    showRec();
   };
   rec.onerror = (e) => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
@@ -354,17 +363,31 @@ $("#btn-voice").onclick = () => {
       toast("אין הרשאה למיקרופון. אשרו גישה למיקרופון בהגדרות הדפדפן.", 8000);
     }
   };
-  // Android stops listening after a pause — keep going until the user taps "סיום"
-  rec.onend = () => { if (recOn) { try { rec.start(); } catch {} } };
+  rec.onend = () => {
+    const last = session || interim;
+    if (last && segments[segments.length - 1] !== last) segments.push(last);
+    session = ""; interim = "";
+    showRec();
+    if (recOn) { try { startSession(); } catch {} } else recEnded?.();
+  };
   rec.start();
+}
+
+$("#btn-voice").onclick = () => {
+  if (!SR) return toast("הדפדפן לא תומך בהקלטה קולית. נסו ב-Chrome.", 6000);
+  segments = []; recOn = true;
+  $("#rec-text").textContent = "";
+  $("#rec").hidden = false;
+  startSession();
 };
-$("#rec-cancel").onclick = () => { recOn = false; rec?.abort(); $("#rec").hidden = true; };
+$("#rec-cancel").onclick = () => { recOn = false; segments = []; rec?.abort(); $("#rec").hidden = true; };
 $("#rec-done").onclick = async () => {
   recOn = false;
+  const ended = new Promise((r) => { recEnded = r; setTimeout(r, 2000); });
   rec?.stop();
+  await ended; // let the last words arrive
   $("#rec").hidden = true;
-  await new Promise((r) => setTimeout(r, 400)); // let the last words arrive
-  const text = recFinal.join(" ").trim();
+  const text = segments.join(" ").trim();
   if (!text) return toast("לא נקלט דיבור, נסו שוב");
   let list;
   if (apiKey) {
@@ -373,12 +396,16 @@ $("#rec-done").onclick = async () => {
     finally { busy(); }
   }
   // without Claude: every pause in speech is one item
-  if (!list) list = recFinal.map((t) => ({ name: t, qty: 1 }));
+  if (!list) list = segments.map((t) => ({ name: t, qty: 1 }));
+  addListDialog(list, text);
+};
+
+function addListDialog(list, quote) {
   list = list.filter((x) => x.name && x.name.trim());
   if (!list.length) return toast("לא זוהו מוצרים");
   dialog(`
     <h2>להוסיף לרשימה?</h2>
-    <p class="muted">"${esc(text)}"</p>
+    ${quote ? `<p class="muted">"${esc(quote)}"</p>` : ""}
     ${list.map((x, i) => `<div class="opt voice-row">
         <input type="checkbox" name="on" value="${i}" checked>
         <input name="name${i}" value="${esc(x.name)}">
@@ -390,7 +417,7 @@ $("#rec-done").onclick = async () => {
     for (const i of on) await addItem(fd.get("name" + i), fd.get("qty" + i));
     toast(`נוספו ${on.length} פריטים ✓`);
   });
-};
+}
 
 // ------------------------------------------------------------ settings
 $("#key-form").addEventListener("submit", async (e) => {
