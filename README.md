@@ -18,7 +18,7 @@
 1. נכנסים ל-https://console.firebase.google.com ויוצרים פרויקט חדש (Analytics לא נחוץ).
 2. **Build → Authentication → Get started → Sign-in method → Google → Enable**.
 3. **Build → Firestore Database → Create database**. בוחרים אזור (למשל `eur3`) ומצב **production**.
-4. בלשונית **Rules** של Firestore מדביקים את התוכן של `firestore.rules`, **מחליפים את שתי כתובות המייל בכתובות ה-Gmail שלכם**, ולוחצים Publish.
+4. בלשונית **Rules** של Firestore מדביקים את התוכן של `firestore.rules` (כתובות המייל שלכם כבר מוגדרות בו) ולוחצים Publish.
 5. **Project settings (⚙️) → General → Your apps → `</>` (Web)**. נותנים שם ולוחצים Register. מעתיקים את ה-`firebaseConfig` ומדביקים אותו בקובץ `app/firebase-config.js` במקום ה-PASTE_HERE.
 6. **Authentication → Settings → Authorized domains → Add domain**. מוסיפים `USERNAME.github.io`, עם שם המשתמש שלכם ב-GitHub.
 
