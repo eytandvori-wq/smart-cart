@@ -7,7 +7,7 @@ import {
   updateDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy,
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { PriceDB, splitByStore } from "./logic.js";
+import { PriceDB, splitByStore, splitList } from "./logic.js";
 import { imageToBase64, identifyProduct, matchReceipt, parseSpokenList } from "./ai.js";
 
 const $ = (s) => document.querySelector(s);
@@ -47,7 +47,10 @@ function toast(html, ms = 5000) {
 function dialog(html, onSubmit) {
   const dlg = $("#dlg");
   $("#dlg-body").innerHTML = html;
-  dlg.onclose = () => { if (dlg.returnValue === "ok") onSubmit?.(new FormData($("#dlg-body"))); };
+  dlg.onclose = () => {
+    if (dlg.returnValue === "ok") onSubmit?.(new FormData($("#dlg-body")));
+    else if (dlg.returnValue === "whole") onSubmit?.("whole");
+  };
   dlg.returnValue = "";
   dlg.showModal();
 }
@@ -221,7 +224,19 @@ function resetAdd() {
 }
 $("#add-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  await addItem($("#add-name").value, $("#add-qty").value, chosenCode);
+  const v = $("#add-name").value.trim();
+  if (!v) return;
+  // several products typed at once: "חלב, ביצים, מעדנים" or "חלב ביצים מעדנים"
+  if (!chosenCode) {
+    const hasSep = /[,\n;]/.test(v);
+    const parts = splitList(v, prices, { chunksAreItems: hasSep });
+    if (parts.length > 1) {
+      resetAdd();
+      if (hasSep) { for (const p of parts) await addItem(p.name, p.qty); return toast(`נוספו ${parts.length} פריטים ✓`); }
+      return addListDialog(parts, v, true);
+    }
+  }
+  await addItem(v, $("#add-qty").value, chosenCode);
   resetAdd();
 });
 
@@ -387,7 +402,7 @@ $("#rec-done").onclick = async () => {
   rec?.stop();
   await ended; // let the last words arrive
   $("#rec").hidden = true;
-  const text = segments.join(" ").trim();
+  const text = segments.join(", ").trim(); // a pause in speech = a comma
   if (!text) return toast("לא נקלט דיבור, נסו שוב");
   let list;
   if (apiKey) {
@@ -396,13 +411,14 @@ $("#rec-done").onclick = async () => {
     finally { busy(); }
   }
   // without Claude: every pause in speech is one item
-  if (!list) list = segments.map((t) => ({ name: t, qty: 1 }));
+  if (!list) list = splitList(text, prices);
   addListDialog(list, text);
 };
 
-function addListDialog(list, quote) {
+function addListDialog(list, quote, offerWhole = false) {
   list = list.filter((x) => x.name && x.name.trim());
   if (!list.length) return toast("לא זוהו מוצרים");
+  const whole = offerWhole ? `<button value="whole" type="submit">זה מוצר אחד</button>` : "";
   dialog(`
     <h2>להוסיף לרשימה?</h2>
     ${quote ? `<p class="muted">"${esc(quote)}"</p>` : ""}
@@ -411,8 +427,9 @@ function addListDialog(list, quote) {
         <input name="name${i}" value="${esc(x.name)}">
         <input name="qty${i}" type="number" min="1" value="${x.qty || 1}" class="qty-in">
       </div>`).join("")}
-    <menu><button value="ok" class="primary">הוספה</button><button value="cancel">ביטול</button></menu>`,
+    <menu><button value="ok" class="primary">הוספה</button>${whole}<button value="cancel">ביטול</button></menu>`,
   async (fd) => {
+    if (fd === "whole") return addItem(quote, 1);
     const on = fd.getAll("on");
     for (const i of on) await addItem(fd.get("name" + i), fd.get("qty" + i));
     toast(`נוספו ${on.length} פריטים ✓`);

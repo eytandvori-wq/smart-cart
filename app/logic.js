@@ -90,3 +90,65 @@ export function splitByStore(db, items, activeChains) {
   const split = [...groups.values()].sort((a, b) => b.items.length - a.items.length);
   return { groups: split, unpriced, single, splitTotal: split.reduce((s, g) => s + g.total, 0) };
 }
+
+// ---------------------------------------------------------------- splitting a dictated/typed list
+const NUMS = { "אחד": 1, "אחת": 1, "שני": 2, "שתי": 2, "שניים": 2, "שתיים": 2, "זוג": 2, "שלוש": 3, "שלושה": 3,
+  "ארבע": 4, "ארבעה": 4, "חמש": 5, "חמישה": 5, "שש": 6, "שישה": 6, "שבע": 7, "שבעה": 7, "שמונה": 8, "תשע": 9, "תשעה": 9, "עשר": 10, "עשרה": 10 };
+const FILLER = new Set(["וגם", "גם", "ועוד", "עוד", "אה", "אמ", "אממ", "וכו", "וכולי", "ו", "צריך", "צריכים", "לקנות", "תקנה", "תקני", "בבקשה", "את", "של", "חבילות", "חבילה", "יחידות"]);
+// common multi-word products, so they stay together even without price data
+const PHRASES = ["נייר טואלט", "נייר סופג", "נייר כסף", "נייר אפייה", "חלב סויה", "חלב שקדים", "שמנת מתוקה", "שמנת חמוצה",
+  "גבינה צהובה", "גבינה לבנה", "גבינה בולגרית", "גבינה מגורדת", "שמן זית", "שמן קנולה", "רסק עגבניות", "לחם אחיד", "לחם מלא",
+  "אבקת כביסה", "מרכך כביסה", "ג'ל כביסה", "נוזל כלים", "שקיות זבל", "חזה עוף", "עוף טחון", "בשר טחון", "שניצל עוף", "תפוחי אדמה",
+  "פלפל אדום", "בצל ירוק", "כרוב סגול", "קפה שחור", "קפה נמס", "מים מינרלים", "סבון כלים", "משחת שיניים", "מברשת שיניים",
+  "מגבונים לחים", "חיתולים", "קורנפלקס", "שוקו", "יוגורט", "קמח לבן", "סוכר חום", "אורז בסמטי", "טונה בשמן", "מעדן חלב", "ממרח שוקולד"]
+  .map((p) => norm(p));
+
+function qtyOf(w) {
+  if (/^\d+$/.test(w)) return Number(w);
+  return NUMS[w] ?? NUMS[w.replace(/^ו/, "")] ?? null;
+}
+
+/** Split free text like "חלב ביצים שתיים מעדנים וגם נייר טואלט" into [{name, qty}]. */
+export function splitList(text, db = null, { chunksAreItems = false } = {}) {
+  const out = [];
+  // explicit separators (commas, new lines, pauses in speech) always win
+  const chunks = text.split(/[,\n;،·]+/).map((c) => c.trim()).filter(Boolean);
+  const isPhrase = (words) => {
+    const p = words.join(" ");
+    if (PHRASES.includes(p)) return true;
+    if (!db) return false;
+    const pp = " " + p + " ";
+    let hits = 0;
+    for (const it of db.items) if ((" " + it.n + " ").includes(pp) && ++hits >= 2) return true;
+    return false;
+  };
+  for (const chunk of chunks) {
+    let words = norm(chunk).split(" ").filter(Boolean);
+    // "וביצים" -> "ביצים"
+    words = words.map((w) => (w.length >= 4 && w.startsWith("ו") && !PHRASES.some((p) => p.split(" ").includes(w)) ? w.slice(1) : w));
+    const items = [];
+    let pendingQty = null;
+    for (let i = 0; i < words.length;) {
+      const q = qtyOf(words[i]);
+      if (q != null) {
+        const prev = items[items.length - 1];
+        if (prev && !prev.qtySet) { prev.qty = q; prev.qtySet = true; } else pendingQty = q;
+        i++; continue;
+      }
+      if (FILLER.has(words[i])) { i++; continue; }
+      let len = 1;
+      for (const k of [3, 2]) {
+        if (i + k <= words.length && words.slice(i, i + k).every((w) => qtyOf(w) == null && !FILLER.has(w)) && isPhrase(words.slice(i, i + k))) { len = k; break; }
+      }
+      items.push({ name: words.slice(i, i + len).join(" "), qty: pendingQty ?? 1, qtySet: pendingQty != null });
+      pendingQty = null;
+      i += len;
+    }
+    // typed with commas: each chunk is one item even with spaces ("שוקולד נוטלה פרווה")
+    if (chunksAreItems && items.length > 1) {
+      const qty = items.find((x) => x.qtySet)?.qty ?? 1;
+      out.push({ name: items.map((x) => x.name).join(" "), qty });
+    } else out.push(...items);
+  }
+  return out.map(({ name, qty }) => ({ name, qty }));
+}
