@@ -1,10 +1,8 @@
-name: Update prices & deploy
+name: Deploy
 
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: "17 3 * * *" # every day ~05:17-06:17 Israel time
   workflow_dispatch:
 
 permissions:
@@ -23,21 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - run: pip install requests==2.32.3
-
-      - name: Fetch supermarket prices
-        id: prices
-        continue-on-error: true
-        run: python scripts/fetch_prices.py --out app/data/prices.json
-
-      - name: Keep yesterday's prices if today's fetch failed
-        if: steps.prices.outcome != 'success'
+      # Supermarket price fetching is turned off. Keep the last published prices file
+      # so the shopping app still works. To turn fetching back on, restore the
+      # "Fetch supermarket prices" step from git history.
+      - name: Keep the last published prices
         run: |
-          curl -fsSL "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/prices.json" \
+          curl -fsSL --create-dirs "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/prices.json" \
             -o app/data/prices.json || echo "no previous prices file"
 
       - uses: actions/configure-pages@v5

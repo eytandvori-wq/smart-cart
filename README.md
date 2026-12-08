@@ -11,7 +11,7 @@
 
 ## פרסום (פעם אחת)
 האפליקציה מתפרסמת יחד עם "הסל שלנו", באותה פעולת GitHub Actions. היא מעלה את כל התיקייה `app/` ל-GitHub Pages.
-1. ממזגים את השינויים לענף `main`. ההעלאה רצה לבד. אפשר גם להריץ ידנית: **Actions → Update prices & deploy → Run workflow**.
+1. ממזגים את השינויים לענף `main`. ההעלאה רצה לבד. אפשר גם להריץ ידנית: **Actions → Deploy → Run workflow**.
 2. הכתובת: `https://USERNAME.github.io/smart-cart/math/`. אצלנו: **https://eytandvori-wq.github.io/smart-cart/math/**
 3. (אם GitHub Pages עוד לא הופעל: **Settings → Pages → Source: GitHub Actions**.)
 
@@ -71,7 +71,7 @@ tests/math.test.js     בדיקות (node --test)
 - **מחיקה בצילום קבלה**: Claude קורא את הקבלה ומציע אילו פריטים למחוק, ואתם מאשרים לפני המחיקה.
 - **חלוקה לפי סופר**: לכל מוצר נבחרת הרשת הכי זולה מבין שופרסל, ויקטורי וקרפור (KT תתווסף בהמשך). מוצגים גם הסכום הכולל וההשוואה ל"הכל בסופר אחד". אפשר לכבות רשתות שלא מתכננים להגיע אליהן.
 
-המחירים נלקחים מהקבצים שהרשתות מחויבות לפרסם לפי חוק שקיפות המחירים, מהסניפים הקרובים לחריש. כל בוקר רץ תהליך אוטומטי ב-GitHub שמוריד את הקבצים ומעדכן את המחירון.
+המחירים נלקחים מהקבצים שהרשתות מחויבות לפרסם לפי חוק שקיפות המחירים, מהסניפים הקרובים לחריש. **העדכון האוטומטי של המחירים כבוי כרגע.** האתר ממשיך להשתמש במחירון האחרון שפורסם. כדי להחזיר אותו, משחזרים מהיסטוריית git את השלב "Fetch supermarket prices" בקובץ `.github/workflows/deploy.yml`.
 
 ---
 
@@ -87,7 +87,7 @@ tests/math.test.js     בדיקות (node --test)
 
 ### 2. GitHub Pages (האתר והעדכון היומי של המחירים)
 1. במאגר: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. **Actions → Update prices & deploy → Run workflow**. ההרצה הראשונה לוקחת כמה דקות.
+2. **Actions → Deploy → Run workflow**. ההרצה הראשונה לוקחת כמה דקות.
 3. האפליקציה תהיה זמינה בכתובת `https://USERNAME.github.io/REPO/`.
 
 ### 3. Claude (זיהוי מוצרים וקבלות)
