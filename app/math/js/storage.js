@@ -15,7 +15,7 @@ export function defaultProfile(id) {
     badges: [],
     bestStreak: 0,
     day: { count: 0, last: null },
-    stats: { answered: 0, correct: 0, vertical: 0, division: 0, rounds: 0, byMode: {} },
+    stats: { answered: 0, correct: 0, vertical: 0, division: 0, rounds: 0, byMode: {}, videos: 0 },
     progress: Object.fromEntries(["facts", "addsub", "vertical", "order", "word", "geo", "frac"].map((m) => [m, { stage: 0, good: 0 }])),
     settings: { timer: false, hints: true, steps: !young, ops: "mix" },
     weak: {},

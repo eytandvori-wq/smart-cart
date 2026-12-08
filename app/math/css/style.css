@@ -334,3 +334,61 @@ svg.shape .ang { fill: #be185d; font-size: 13px; }
 details summary { cursor: pointer; font-weight: 700; padding: 8px 0; min-height: 44px; display: flex; align-items: center; }
 .q-text.big { font-size: clamp(1.4rem, 6.5vw, 2rem); margin-top: 2vh; }
 .mixednum { display: inline-flex; align-items: center; gap: 2px; }
+
+/* ---------- "video" lessons ---------- */
+.tile-wrap { position: relative; display: flex; }
+.tile-wrap > .mode-tile { flex: 1; }
+.tile-wrap.wide { grid-column: 1 / -1; }
+.video-btn {
+  position: absolute; top: 6px; left: 6px; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: var(--accent-soft); font-size: 1.25rem; display: grid; place-items: center; box-shadow: var(--shadow);
+}
+.tile-wrap.wide .video-btn { top: 50%; transform: translateY(-50%); left: 52px; }
+.video-btn:active { transform: scale(0.92); }
+.tile-wrap.wide .video-btn:active { transform: translateY(-50%) scale(0.92); }
+dialog.video-dlg { width: min(96vw, 620px); max-height: 94dvh; }
+dialog.video-dlg .dlg-body { padding: 10px 12px; }
+.lp { display: flex; flex-direction: column; gap: 10px; }
+.lp-topics { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.lp-topics .chip { flex: 0 0 auto; white-space: nowrap; }
+.lp-topics .chip { min-height: 38px; padding: 4px 12px; font-size: 0.9rem; }
+.lp-screen {
+  background: #fff; border-radius: 16px; border: 3px solid var(--accent-soft); min-height: 190px; height: 32dvh; max-height: 340px;
+  display: flex; overflow: auto; padding: 10px;
+}
+.lp-stage { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; margin: auto; }
+.lp-stage.in { animation: sceneIn 0.45s ease-out; }
+@keyframes sceneIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.lp-bar { display: flex; gap: 4px; direction: rtl; }
+.lp-bar span { flex: 1; height: 6px; border-radius: 99px; background: var(--accent-soft); }
+.lp-bar .done { background: var(--accent-2); }
+.lp-bar .now { background: var(--accent); }
+.lp-caption { min-height: 3.2em; margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.5; text-align: center; background: #111827; color: #fff; border-radius: 12px; padding: 8px 12px; }
+.lp-caption:empty { background: transparent; }
+.lp-controls { display: flex; justify-content: center; gap: 12px; }
+.lp-controls .icon-btn { background: var(--accent-soft); width: 50px; height: 50px; font-size: 1.4rem; border-radius: 50%; }
+.lp-controls .play { background: var(--accent); color: #fff; width: 58px; height: 58px; }
+.lp-controls .off { opacity: 0.6; }
+.lp-end { text-align: center; }
+.big-emoji { font-size: 3rem; }
+.lp-end-actions { display: grid; gap: 8px; }
+.l-eq { font-size: clamp(1.25rem, 6vw, 2.2rem); font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.l-note { font-size: 1.2rem; text-align: center; margin: 4px 0; line-height: 1.7; }
+.hl { background: #fde68a; border-radius: 8px; padding: 0 4px; animation: glow 1.2s ease-in-out 2; }
+.vc.hl { background: #fde68a; border-radius: 8px; }
+@keyframes glow { 50% { background: #fbbf24; } }
+.l-dots { display: flex; flex-direction: column; gap: 8px; }
+.l-dots.groups .l-dot-row { background: var(--accent-soft); border-radius: 99px; padding: 4px 8px; }
+.l-dot-row { display: flex; gap: 8px; align-items: center; opacity: 0; animation: dotIn 0.4s ease-out forwards; animation-delay: calc(var(--i) * 0.45s); }
+.l-dot-row .dot { width: 22px; height: 22px; }
+@keyframes dotIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+.l-nline { display: flex; gap: 3px; }
+.l-nline span { min-width: 26px; height: 32px; display: grid; place-items: center; border-bottom: 3px solid var(--text); font-weight: 700; font-size: 0.95rem; }
+.l-nline .start { background: var(--accent); color: #fff; border-radius: 8px 8px 0 0; }
+.l-nline .stop { background: #fde68a; border-radius: 8px 8px 0 0; }
+.l-nline .end { background: var(--good); color: #fff; border-radius: 8px 8px 0 0; animation: pop 0.5s; }
+.l-grid { --cell: clamp(24px, min(8vw, 4.4dvh), 40px); }
+.vc.pop, .pop { animation: pop 0.5s; }
+.l-shapes { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.l-shapes svg.shape { width: min(150px, 40vw); max-height: 120px; }
+@media (prefers-reduced-motion: reduce) { .l-dot-row { opacity: 1; } }

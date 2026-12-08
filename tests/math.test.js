@@ -267,3 +267,20 @@ test("every mode makes questions for each child, including the mix", () => {
     }
   }
 });
+
+test("every practice type except the mix has video lessons that render", async () => {
+  const { LESSONS, lessonsFor } = await import("../app/math/js/lessons.js");
+  for (const m of ["facts", "addsub", "vertical", "order", "word", "geo", "frac"]) {
+    assert.ok(lessonsFor(m).length > 0, m);
+    for (const l of lessonsFor(m)) {
+      assert.ok(l.id && l.title && l.scenes.length >= 3, l.id);
+      for (const sc of l.scenes) {
+        assert.ok(sc.show && sc.say, l.id);
+        assert.ok(!/undefined|NaN|\[\[/.test(sc.show + sc.say), `${l.id}: ${sc.say}`);
+      }
+    }
+  }
+  assert.equal(lessonsFor("mix").length, 0);
+  const ids = Object.values(LESSONS).flat().map((l) => l.id);
+  assert.equal(new Set(ids).size, ids.length);
+});

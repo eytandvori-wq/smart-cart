@@ -10,6 +10,8 @@ import { VerticalBoard, renderSolution } from "./vertical.js";
 import { factHint, factExplanation } from "./hints.js";
 import { Scratchpad } from "./scratch.js";
 import { play, setSoundEnabled } from "./sound.js";
+import { LessonPlayer } from "./player.js";
+import { lessonsFor } from "./lessons.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -20,6 +22,7 @@ const state = loadState();
 let activeId = null;
 let game = null;
 let deferredInstall = null;
+let player = null;
 
 const profile = () => state.profiles[activeId];
 const persist = () => saveState(state);
@@ -93,6 +96,10 @@ function renderHome() {
       <span class="progress thin"><span style="width:${pct}%"></span></span>
     </button>`;
   };
+  const withVideo = (id, html) =>
+    lessonsFor(id).length
+      ? `<div class="tile-wrap${stagesOf(id, p.track).length ? "" : " wide"}">${html}<button class="video-btn" data-video="${id}" aria-label="סרטון הסבר: ${MODES[id].name}">🎬</button></div>`
+      : `<div class="tile-wrap${stagesOf(id, p.track).length ? "" : " wide"}">${html}</div>`;
   $("#s-home").innerHTML = `
     <div class="home-top">
       <button class="btn ghost" id="switch-player">→ החלפת שחקן</button>
@@ -114,7 +121,8 @@ function renderHome() {
     </div>
     <h3 class="section-title">${gt(g, "במה תרצה להתאמן?", "במה תרצי להתאמן?")}</h3>
     <p class="muted small center">סיבוב עם 80% הצלחה פותח את השלב הבא 🔓</p>
-    <div class="mode-grid">${modesFor(p.track).map(tile).join("")}</div>
+    <p class="muted small center">🎬 = סרטון הסבר קצר (לא חובה)</p>
+    <div class="mode-grid">${modesFor(p.track).map((id) => withVideo(id, tile(id))).join("")}</div>
     ${p.history.length ? `<div class="card"><h3>סיבובים אחרונים</h3><ul class="history">
       ${p.history.slice(0, 5).map((h) => `<li><span>${MODES[h.mode]?.icon || "🎲"} ${h.date.split("-").reverse().slice(0, 2).join("/")}</span><span><bdi>${h.correct}/${h.total}</bdi> נכונות</span><span>⭐ <bdi>+${h.points}</bdi></span></li>`).join("")}
     </ul></div>` : ""}`;
@@ -122,6 +130,7 @@ function renderHome() {
   $("#open-badges").onclick = openBadges;
   $("#pick-avatar").onclick = openAvatars;
   $("#s-home").querySelectorAll(".mode-tile").forEach((b) => b.addEventListener("click", () => startRound(b.dataset.mode)));
+  $("#s-home").querySelectorAll(".video-btn").forEach((b) => b.addEventListener("click", () => openLesson(b.dataset.video, true)));
   show("s-home");
 }
 
@@ -193,6 +202,7 @@ function nextQuestion() {
   $("#btn-scratch-clear").hidden = true;
   $("#btn-hint").hidden = !(p.settings.hints && (q.kind === "fact" || (q.kind === "prompt" && q.hint)));
   $("#keypad").hidden = Boolean(q.choices);
+  $("#btn-video").hidden = !lessonsFor(q.mode).length;
   $("#btn-next").hidden = true;
   startTimer();
 }
@@ -513,6 +523,23 @@ function confirmDialog(text, okLabel, onOk) {
   d.showModal();
 }
 
+/** Open the "video" lesson for a practice type. fromHome: offer "practice now" at the end. */
+function openLesson(mode, fromHome = false) {
+  const p = profile();
+  player ||= new LessonPlayer($("#dlg-video"));
+  player.open(mode, {
+    title: MODES[mode].name,
+    narrate: state.sound,
+    onPractice: fromHome ? () => startRound(mode) : null,
+    onWatched: () => {
+      p.stats.videos = (p.stats.videos || 0) + 1;
+      const fresh = checkLiveBadges(p);
+      persist();
+      if (fresh.length) toast(`תג חדש! ${fresh.map((b) => `${b.emoji} ${b.name}`).join(", ")}`);
+    },
+  });
+}
+
 function openBadges() {
   const p = profile();
   $("#badges-list").innerHTML = BADGES.map((b) => {
@@ -666,6 +693,7 @@ function setupKeypad() {
   });
   $("#btn-quit").onclick = quitRound;
   $("#btn-hint").onclick = showHint;
+  $("#btn-video").onclick = () => game && openLesson(game.q.mode);
   $("#btn-next").onclick = () => game?.waiting && advance();
   $("#btn-scratch").onclick = () => {
     const on = !game.scratch.active;

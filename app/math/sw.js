@@ -1,11 +1,11 @@
 // Offline support for the math game. Scope: this folder only.
 // Bump VERSION when files change so phones pick up the update.
-const VERSION = "math-quest-v2";
+const VERSION = "math-quest-v3";
 const FILES = [
   "./", "index.html", "manifest.webmanifest", "css/style.css",
   "js/main.js", "js/curriculum.js", "js/game.js", "js/storage.js", "js/vertical.js",
   "js/hints.js", "js/scratch.js", "js/sound.js", "js/modes.js", "js/addsub.js", "js/order.js",
-  "js/word.js", "js/geometry.js", "js/fractions.js",
+  "js/word.js", "js/geometry.js", "js/fractions.js", "js/lessons.js", "js/player.js",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
 ];
 

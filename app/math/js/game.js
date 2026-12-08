@@ -110,6 +110,7 @@ export const BADGES = [
   { id: "geo10", emoji: "🔷", name: "גיאומטריה", desc: "10 שאלות גיאומטריה נכונות", test: (p) => mode(p, "geo") >= 10 },
   { id: "frac10", emoji: "🍕", name: "שברים", desc: "10 שאלות שברים נכונות", test: (p) => mode(p, "frac") >= 10 },
   { id: "explorer", emoji: "🧭", name: "חוקר", desc: "שיחקת ב-5 סוגי תרגול שונים", test: (p) => Object.keys(p.stats.byMode || {}).length >= 5 },
+  { id: "video1", emoji: "🎬", name: "צופה סקרן", desc: "צפית בסרטון הסבר עד הסוף", test: (p) => (p.stats.videos || 0) >= 1 },
   { id: "points5000", emoji: "🌠", name: "5000 נקודות", desc: "צברת 5000 נקודות", test: (p) => p.points >= 5000 },
 ];
 
