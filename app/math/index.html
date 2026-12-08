@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6d28d9">
+  <meta name="description" content="משחק תרגול כפל וחילוק לילדים, כולל תרגילים במאונך">
+  <title>מסע החשבון</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <!-- iOS: home-screen icon and full-screen launch -->
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="מסע החשבון">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="btn-home" aria-label="מסך ראשי">🏠</button>
+    <h1>מסע החשבון <span aria-hidden="true">✖️➗</span></h1>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-install" aria-label="התקנה על מסך הבית" hidden>📲</button>
+      <button class="icon-btn" id="btn-sound" aria-label="השתקה">🔊</button>
+      <button class="icon-btn" id="btn-parent" aria-label="הגדרות הורים (לחיצה ארוכה)">⚙️</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="s-profiles" class="screen"></section>
+    <section id="s-home" class="screen" hidden></section>
+
+    <section id="s-game" class="screen game" hidden>
+      <div class="game-top">
+        <button class="icon-btn" id="btn-quit" aria-label="יציאה מהסיבוב">✕</button>
+        <div class="g-progress" id="g-progress" aria-label="התקדמות בסיבוב"></div>
+        <span class="pill" id="g-streak"></span>
+        <span class="pill" id="g-points"></span>
+      </div>
+      <div class="timer" id="timer" hidden><span></span></div>
+      <div class="problem" id="problem" aria-live="polite"></div>
+      <div class="feedback">
+        <div class="feedback-msg" id="feedback-msg" role="status"></div>
+        <div class="tools">
+          <button class="tool" id="btn-hint" aria-label="רמז">💡<span class="lbl"> רמז</span></button>
+          <button class="tool" id="btn-scratch" aria-label="טיוטה: ציור על התרגיל">✏️<span class="lbl"> טיוטה</span></button>
+          <button class="tool" id="btn-scratch-clear" hidden aria-label="מחיקת הטיוטה">🧽</button>
+        </div>
+      </div>
+      <div class="keypad" id="keypad" dir="ltr">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="back" class="fn" aria-label="מחיקה">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">בדיקה ✓</button>
+      </div>
+    </section>
+
+    <section id="s-summary" class="screen" hidden></section>
+  </main>
+
+  <dialog id="dlg-parent">
+    <div class="dlg-head"><h2>⚙️ הגדרות הורים</h2><button class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+    <div id="parent-body" class="dlg-body"></div>
+  </dialog>
+
+  <dialog id="dlg-badges">
+    <div class="dlg-head"><h2>🏅 התגים שלי</h2><button class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+    <div id="badges-list" class="badges dlg-body"></div>
+  </dialog>
+
+  <dialog id="dlg-install">
+    <div class="dlg-head"><h2>📲 התקנה על מסך הבית</h2><button class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+    <div class="dlg-body">
+      <div id="install-ios">
+        <h3>אייפון (Safari)</h3>
+        <ol>
+          <li>פותחים את הקישור ב-<b>Safari</b>.</li>
+          <li>לוחצים על כפתור השיתוף <b>⬆️</b> (ריבוע עם חץ למעלה) בתחתית המסך.</li>
+          <li>גוללים ובוחרים <b>"הוספה למסך הבית"</b>.</li>
+          <li>לוחצים <b>"הוסף"</b>. האייקון יופיע על מסך הבית.</li>
+        </ol>
+      </div>
+      <div id="install-android">
+        <h3>אנדרואיד (Chrome)</h3>
+        <ol>
+          <li>פותחים את הקישור ב-<b>Chrome</b>.</li>
+          <li>לוחצים על התפריט <b>⋮</b> למעלה.</li>
+          <li>בוחרים <b>"התקנת אפליקציה"</b> או <b>"הוספה למסך הבית"</b>.</li>
+          <li>מאשרים. האפליקציה תופיע עם שאר האפליקציות.</li>
+        </ol>
+      </div>
+      <p class="muted small">אחרי ההתקנה האפליקציה עובדת גם בלי אינטרנט. הנקודות וההתקדמות נשמרות בטלפון שבו משחקים.</p>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-confirm">
+    <p id="confirm-text"></p>
+    <div class="dlg-actions">
+      <button class="btn danger" id="confirm-ok">אישור</button>
+      <button class="btn ghost" data-close>ביטול</button>
+    </div>
+  </dialog>
+
+  <div id="confetti" aria-hidden="true"></div>
+  <div id="toast" role="status" hidden></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
