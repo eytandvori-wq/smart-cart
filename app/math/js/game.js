@@ -1,6 +1,5 @@
 // Points, levels, badges, daily streaks and stage unlocking. Pure module.
 
-export const ROUND_LENGTH = { facts: { young: 10, older: 10 }, vertical: { young: 4, older: 5 } };
 export const SPEED_SECONDS = { young: 15, older: 8 };
 
 /** Gendered text helper: g = "m" | "f". */
@@ -17,6 +16,18 @@ const LEVEL_DEFS = [
   ["🐉", "דרקון המאונך", "דרקונית המאונך"],
   ["👑", "מלך המספרים", "מלכת המספרים"],
   ["🌟", "אגדת החשבון", "אגדת החשבון"],
+  ["🛸", "חוקר הגלקסיה", "חוקרת הגלקסיה"],
+  ["🏔️", "כובש הפסגות", "כובשת הפסגות"],
+  ["🔮", "מכשף המספרים", "מכשפת המספרים"],
+  ["🦅", "נשר החשבון", "נשרית החשבון"],
+  ["🏆", "אלוף העולם בחשבון", "אלופת העולם בחשבון"],
+];
+
+/** Avatars a child can pick, unlocked by level. */
+export const AVATARS = [
+  ["👧", 1], ["👦", 1], ["🐱", 1], ["🐶", 1], ["🐰", 2], ["🦊", 2], ["🐼", 3], ["🐨", 3],
+  ["🐯", 4], ["🦄", 4], ["🐬", 5], ["🦖", 5], ["🐉", 6], ["🚀", 6], ["🤖", 7], ["🧙", 8],
+  ["🦸", 9], ["👑", 10], ["🛸", 11], ["🌈", 12], ["💎", 13], ["🏆", 15],
 ];
 
 /** Points needed to reach level n (1-based): 0, 100, 300, 600, 1000, ... */
@@ -36,15 +47,16 @@ export function levelInfo(points, g = "m") {
   };
 }
 
-export function factPoints({ firstTry, streak, fast }) {
-  let p = firstTry ? 10 : 5;
+export function factPoints({ firstTry, streak, fast, base = 10 }) {
+  let p = firstTry ? base : Math.round(base / 2);
   if (firstTry && streak >= 3) p += Math.min(streak, 10);
   if (firstTry && fast) p += 5;
   return p;
 }
 
 export function verticalPoints(q, firstTry) {
-  let base = 10 * (String(q.a).length + String(q.b).length);
+  const digits = String(q.a).length + String(q.b).length;
+  let base = q.op === "+" || q.op === "−" ? 5 * digits : 10 * digits;
   if (q.op === "÷") base += 10;
   if (q.hasRemainder) base += 5;
   if (firstTry) return base;
@@ -90,15 +102,32 @@ export const BADGES = [
   { id: "correct500", emoji: "🏅", name: "500 נכונות", desc: "500 תשובות נכונות", test: (p) => p.stats.correct >= 500 },
   { id: "points1000", emoji: "💎", name: "1000 נקודות", desc: "צברת 1000 נקודות", test: (p) => p.points >= 1000 },
   { id: "stage_up", emoji: "🔓", name: "שלב חדש", desc: "פתחת שלב חדש", test: (p, r) => r && r.unlocked },
+  { id: "stages5", emoji: "🗝️", name: "5 שלבים", desc: "פתחת 5 שלבים", test: (p) => totalStages(p) >= 5 },
+  { id: "stages15", emoji: "🏰", name: "15 שלבים", desc: "פתחת 15 שלבים", test: (p) => totalStages(p) >= 15 },
+  { id: "addsub20", emoji: "➕", name: "חיבור וחיסור", desc: "20 תרגילי חיבור וחיסור נכונים", test: (p) => mode(p, "addsub") >= 20 },
+  { id: "order10", emoji: "🧩", name: "סדר פעולות", desc: "10 תרגילי סדר פעולות נכונים", test: (p) => mode(p, "order") >= 10 },
+  { id: "word10", emoji: "📖", name: "פותר בעיות", desc: "10 בעיות מילוליות נכונות", test: (p) => mode(p, "word") >= 10 },
+  { id: "geo10", emoji: "🔷", name: "גיאומטריה", desc: "10 שאלות גיאומטריה נכונות", test: (p) => mode(p, "geo") >= 10 },
+  { id: "frac10", emoji: "🍕", name: "שברים", desc: "10 שאלות שברים נכונות", test: (p) => mode(p, "frac") >= 10 },
+  { id: "explorer", emoji: "🧭", name: "חוקר", desc: "שיחקת ב-5 סוגי תרגול שונים", test: (p) => Object.keys(p.stats.byMode || {}).length >= 5 },
+  { id: "points5000", emoji: "🌠", name: "5000 נקודות", desc: "צברת 5000 נקודות", test: (p) => p.points >= 5000 },
 ];
 
-/** Stage unlocking: two good rounds (80%+) in the current stage open the next one. */
+function mode(p, id) {
+  return (p.stats.byMode && p.stats.byMode[id]) || 0;
+}
+function totalStages(p) {
+  return Object.values(p.progress).reduce((s, x) => s + (x.stage || 0), 0);
+}
+
+/** Stage unlocking: a good round (80%+) in the current stage opens the next one. */
+export const ROUNDS_TO_UNLOCK = 1;
 export function advanceStage(progress, accuracy, stageCount) {
   const p = { ...progress };
   let unlocked = false;
   if (accuracy >= 0.8) {
     p.good = (p.good || 0) + 1;
-    if (p.good >= 2 && p.stage < stageCount - 1) {
+    if (p.good >= ROUNDS_TO_UNLOCK && p.stage < stageCount - 1) {
       p.stage += 1;
       p.good = 0;
       unlocked = true;
@@ -120,8 +149,12 @@ export function finishRound(profile, round, stageCount, today = todayStr()) {
   profile.points += bonus;
   profile.stats.rounds += 1;
   profile.day = updateDayStreak(profile.day, today);
-  const { progress, unlocked } = advanceStage(profile.progress[round.mode], accuracy, stageCount);
-  profile.progress[round.mode] = progress;
+  let unlocked = false;
+  if (stageCount > 0) {
+    const r = advanceStage(profile.progress[round.mode] || { stage: 0, good: 0 }, accuracy, stageCount);
+    profile.progress[round.mode] = r.progress;
+    unlocked = r.unlocked;
+  }
   profile.history.unshift({
     date: today, mode: round.mode, correct: round.correct, total: round.total, points: round.points + bonus,
   });

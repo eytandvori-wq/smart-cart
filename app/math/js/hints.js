@@ -18,6 +18,7 @@ const skipCount = (step, times, hideLast) =>
 
 /** A hint that does not give away the answer. young = the 7-year-old track (more visual). */
 export function factHint(q, young) {
+  if (q.op === "+" || q.op === "−") return addSubHint(q, young);
   const { op, a, b, c, missing } = q;
   if (op === "×") {
     if (missing !== "c") {
@@ -38,6 +39,7 @@ export function factHint(q, young) {
 
 /** The full explanation shown after a mistake. */
 export function factExplanation(q, young) {
+  if (q.op === "+" || q.op === "−") return addSubExplanation(q);
   const { op, a, b, c, missing } = q;
   const eq = `<p class="explain-eq"><bdi>${a} ${op} ${b} = ${c}</bdi></p>`;
   let why = "";
@@ -50,4 +52,56 @@ export function factExplanation(q, young) {
   }
   const which = missing === "c" ? "" : `<p>המספר החסר הוא <b><bdi>${q.answer}</bdi></b></p>`;
   return eq + which + why;
+}
+
+// ---------- addition & subtraction ----------
+
+const tensUnits = (n) => [n - (n % 10), n % 10];
+
+function addSubHint(q, young) {
+  const { op, a, b, c, missing } = q;
+  if (missing === "a") return op === "+"
+    ? `<p>איזה מספר ועוד <bdi>${b}</bdi> שווה <bdi>${c}</bdi>? חשבו: <bdi>${c} − ${b}</bdi></p>`
+    : `<p>מאיזה מספר מורידים <bdi>${b}</bdi> ומקבלים <bdi>${c}</bdi>? חשבו: <bdi>${c} + ${b}</bdi></p>`;
+  if (missing === "b") return op === "+"
+    ? `<p>כמה חסר מ-<bdi>${a}</bdi> עד <bdi>${c}</bdi>? חשבו: <bdi>${c} − ${a}</bdi></p>`
+    : `<p>כמה צריך להוריד מ-<bdi>${a}</bdi> כדי להגיע ל-<bdi>${c}</bdi>? חשבו: <bdi>${a} − ${c}</bdi></p>`;
+  if (op === "+") {
+    if (young && a + b <= 20 && b <= 10) return `<p>מתחילים מ-<bdi>${a}</bdi> וסופרים קדימה <bdi>${b}</bdi> צעדים.</p>${numberLine(a, b, 1)}`;
+    if (b < 10 && (a % 10) + b > 10) return `<p>משלימים לעשרת: <bdi>${a} + ${10 - (a % 10)} = ${a + 10 - (a % 10)}</bdi>, ונשאר להוסיף עוד <bdi>${b - (10 - (a % 10))}</bdi>.</p>`;
+    return `<p>מחברים עשרות לחוד ואחדות לחוד.</p>`;
+  }
+  if (young && a <= 20 && b <= 10) return `<p>מתחילים מ-<bdi>${a}</bdi> וסופרים אחורה <bdi>${b}</bdi> צעדים.</p>${numberLine(a, b, -1)}`;
+  return `<p>חיסור הפוך הוא חיבור: <bdi>${b} + ? = ${a}</bdi></p>`;
+}
+
+function numberLine(start, steps, dir) {
+  const from = Math.min(start, start + dir * steps), to = Math.max(start, start + dir * steps);
+  let html = `<div class="nline" dir="ltr">`;
+  for (let n = from; n <= to; n++) html += `<span class="${n === start ? "start" : ""}">${n === start ? n : n === start + dir * steps ? "?" : n}</span>`;
+  return html + `</div>`;
+}
+
+function addSubExplanation(q) {
+  const { op, a, b, c, missing } = q;
+  let html = `<p class="explain-eq"><bdi>${a} ${op} ${b} = ${c}</bdi></p>`;
+  if (missing !== "c") html += `<p>המספר החסר הוא <b><bdi>${q.answer}</bdi></b></p>`;
+  if (op === "+") {
+    if (b < 10 && (a % 10) + b > 10) {
+      const fill = 10 - (a % 10);
+      html += `<p>משלימים לעשרת: <bdi>${a} + ${fill} = ${a + fill}</bdi>, ועוד <bdi>${b - fill}</bdi>: <bdi>${a + fill} + ${b - fill} = ${c}</bdi></p>`;
+    } else if (a >= 10 && b >= 10 && a < 100 && b < 100) {
+      const [at, au] = tensUnits(a), [bt, bu] = tensUnits(b);
+      html += `<p>עשרות: <bdi>${at} + ${bt} = ${at + bt}</bdi>, אחדות: <bdi>${au} + ${bu} = ${au + bu}</bdi></p><p><bdi>${at + bt} + ${au + bu} = ${c}</bdi></p>`;
+    } else if (a >= 100) {
+      html += `<p>מחברים כל ערך מקום לחוד (אלפים, מאות, עשרות, אחדות), ואם צריך מעבירים הלאה.</p>`;
+    }
+  } else {
+    if (b < 10 && a % 10 < b && a > 10) {
+      const down = a % 10;
+      html += `<p>יורדים לעשרת: <bdi>${a} − ${down} = ${a - down}</bdi>, ועוד <bdi>${b - down}</bdi>: <bdi>${a - down} − ${b - down} = ${c}</bdi></p>`;
+    }
+    html += `<p>בדיקה: <bdi>${c} + ${b} = ${a}</bdi> ✔️</p>`;
+  }
+  return html;
 }

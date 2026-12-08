@@ -15,31 +15,42 @@ export const FACT_STAGES = {
     { name: "מוסיפים את 6 ו-10", tables: [...range(1, 6), 10], maxOther: 10, ops: BOTH },
     { name: "לוח הכפל עד 8", tables: [...range(1, 8), 10], maxOther: 10, ops: BOTH },
     { name: "כל לוח הכפל 1–10", tables: range(1, 10), maxOther: 10, ops: BOTH },
+    { name: "מוצאים את המספר החסר", tables: range(2, 10), maxOther: 10, minOther: 2, ops: BOTH, missing: 0.4 },
+    { name: "אתגר 6 עד 9", tables: range(2, 10), hard: [6, 7, 8, 9], maxOther: 10, minOther: 2, ops: BOTH, missing: 0.3 },
+    { name: "אלוף הלוח: הכול מעורב", tables: range(2, 10), hard: [6, 7, 8, 9], maxOther: 10, minOther: 2, ops: BOTH, missing: 0.5 },
   ],
   older: [
     { name: "לוח הכפל 1–10", tables: range(2, 10), maxOther: 10, minOther: 2, ops: BOTH },
     { name: "מוצאים את המספר החסר", tables: range(2, 10), maxOther: 10, minOther: 2, ops: BOTH, missing: 0.4 },
     { name: "אתגר 6 עד 9", tables: range(2, 10), hard: [6, 7, 8, 9], maxOther: 10, minOther: 2, ops: BOTH, missing: 0.4 },
+    { name: "מעבר ל-10: כפל ב-11 וב-12", tables: range(2, 12), hard: [11, 12], maxOther: 12, minOther: 2, ops: BOTH, missing: 0.3 },
+    { name: "אלופת הלוח: הכול מעורב עד 12", tables: range(3, 12), hard: [6, 7, 8, 9, 12], maxOther: 12, minOther: 3, ops: BOTH, missing: 0.5 },
   ],
 };
 
-// Vertical ("במאונך") stages.
+// Vertical ("במאונך") stages. Each stage lists the operations it uses:
+// add/sub: a, b = digits of each number; noCarry / noBorrow keep it gentle.
 // mul: a = digits of the top number (number or list), b = digits of the multiplier,
 //      bMin/bMax for a 1-digit multiplier, noCarry = no carrying at all.
 // div: n = digits of the dividend, dMin/dMax = divisor range,
 //      kind: "simple" (each digit divides cleanly), "exact" (no remainder), "remainder".
 export const VERTICAL_STAGES = {
   young: [
-    { name: "דו-ספרתי × חד-ספרתי, בלי המרה", mul: { a: 2, b: 1, bMin: 2, bMax: 4, noCarry: true }, div: null },
-    { name: "חילוק דו-ספרתי פשוט", mul: { a: 2, b: 1, bMin: 2, bMax: 4, noCarry: true }, div: { n: 2, dMin: 2, dMax: 4, kind: "simple" } },
-    { name: "כפל עם המרה (עד 5)", mul: { a: 2, b: 1, bMin: 2, bMax: 5 }, div: { n: 2, dMin: 2, dMax: 4, kind: "simple" } },
-    { name: "חילוק עם הורדת ספרה", mul: { a: 2, b: 1, bMin: 2, bMax: 9 }, div: { n: 2, dMin: 2, dMax: 6, kind: "exact" } },
-    { name: "תלת-ספרתי × חד-ספרתי, חילוק עם שארית", mul: { a: 3, b: 1, bMin: 2, bMax: 9 }, div: { n: 2, dMin: 2, dMax: 9, kind: "remainder" } },
+    { name: "חיבור וכפל בלי המרה", add: { a: 2, b: 2, noCarry: true }, mul: { a: 2, b: 1, bMin: 2, bMax: 4, noCarry: true } },
+    { name: "חיסור בלי פריטה", add: { a: 2, b: 2, noCarry: true }, sub: { a: 2, b: 2, noBorrow: true }, mul: { a: 2, b: 1, bMin: 2, bMax: 4, noCarry: true } },
+    { name: "חיבור עם המרה, חילוק פשוט", add: { a: 2, b: 2 }, sub: { a: 2, b: 2, noBorrow: true }, div: { n: 2, dMin: 2, dMax: 4, kind: "simple" } },
+    { name: "חיסור עם פריטה, כפל עם המרה", sub: { a: 2, b: 2 }, mul: { a: 2, b: 1, bMin: 2, bMax: 5 }, div: { n: 2, dMin: 2, dMax: 4, kind: "simple" } },
+    { name: "תלת-ספרתי בחיבור וחיסור", add: { a: 3, b: 3 }, sub: { a: 3, b: 2 }, mul: { a: 2, b: 1, bMin: 2, bMax: 9 }, div: { n: 2, dMin: 2, dMax: 6, kind: "exact" } },
+    { name: "כפל תלת-ספרתי, חילוק עם שארית", add: { a: 3, b: 3 }, sub: { a: 3, b: 3 }, mul: { a: 3, b: 1, bMin: 2, bMax: 9 }, div: { n: 2, dMin: 2, dMax: 9, kind: "remainder" } },
+    { name: "חילוק תלת-ספרתי", sub: { a: 3, b: 3 }, mul: { a: 3, b: 1, bMin: 2, bMax: 9 }, div: { n: 3, dMin: 2, dMax: 9, kind: "exact" } },
+    { name: "דו-ספרתי × דו-ספרתי", add: { a: 4, b: 3 }, mul: { a: 2, b: 2 }, div: { n: 3, dMin: 2, dMax: 9, kind: "remainder" } },
   ],
   older: [
-    { name: "כפל בחד-ספרתי, חילוק תלת-ספרתי", mul: { a: [2, 3], b: 1, bMin: 2, bMax: 9 }, div: { n: 3, dMin: 2, dMax: 9, kind: "exact" } },
-    { name: "דו-ספרתי × דו-ספרתי, חילוק עם שארית", mul: { a: 2, b: 2 }, div: { n: 3, dMin: 2, dMax: 9, kind: "remainder" } },
-    { name: "תלת-ספרתי × דו-ספרתי, מחלק דו-ספרתי", mul: { a: [2, 3], b: 2 }, div: { n: 3, dMin: 11, dMax: 25, kind: "remainder" } },
+    { name: "כפל בחד-ספרתי, חילוק תלת-ספרתי", add: { a: 3, b: 3 }, sub: { a: 3, b: 3 }, mul: { a: [2, 3], b: 1, bMin: 2, bMax: 9 }, div: { n: 3, dMin: 2, dMax: 9, kind: "exact" } },
+    { name: "דו-ספרתי × דו-ספרתי, חילוק עם שארית", sub: { a: 4, b: 3 }, mul: { a: 2, b: 2 }, div: { n: 3, dMin: 2, dMax: 9, kind: "remainder" } },
+    { name: "תלת-ספרתי × דו-ספרתי, מחלק דו-ספרתי", add: { a: 4, b: 4 }, mul: { a: [2, 3], b: 2 }, div: { n: 3, dMin: 11, dMax: 25, kind: "remainder" } },
+    { name: "מספרים בני 4 ספרות", sub: { a: 4, b: 4 }, mul: { a: 3, b: 2 }, div: { n: 4, dMin: 2, dMax: 9, kind: "remainder" } },
+    { name: "מחלק דו-ספרתי, מספרים גדולים", add: { a: 5, b: 4 }, sub: { a: 5, b: 4 }, mul: { a: 4, b: 2 }, div: { n: 4, dMin: 11, dMax: 49, kind: "remainder" } },
   ],
 };
 
@@ -141,12 +152,43 @@ function makeDiv(spec, rng) {
   return { kind: "vertical", op: "÷", a, b: d, answer: Math.floor(a / d), remainder: a % d, hasRemainder: spec.kind === "remainder" };
 }
 
-export function makeVerticalQuestion(stage, rng = Math.random, { ops = ["×", "÷"], avoid = new Set() } = {}) {
-  const possible = ops.filter((op) => (op === "×" ? stage.mul : stage.div));
-  const use = possible.length ? possible : ["×"];
+function makeAdd(spec, rng) {
+  let a, b;
+  do {
+    a = nDigit(rng, spec.a);
+    b = nDigit(rng, spec.b);
+  } while (spec.noCarry && !noCarryAdd(a, b));
+  return { kind: "vertical", op: "+", a, b, answer: a + b, remainder: 0, hasRemainder: false };
+}
+const noCarryAdd = (a, b) => {
+  for (; a || b; a = Math.floor(a / 10), b = Math.floor(b / 10)) if ((a % 10) + (b % 10) > 9) return false;
+  return true;
+};
+
+function makeSub(spec, rng) {
+  let a, b;
+  do {
+    a = nDigit(rng, spec.a);
+    b = nDigit(rng, spec.b);
+    if (b > a) [a, b] = [b, a];
+  } while (a === b || String(a).length !== spec.a || (spec.noBorrow && !noBorrowSub(a, b)) || (!spec.noBorrow && noBorrowSub(a, b) && rng() < 0.7));
+  return { kind: "vertical", op: "−", a, b, answer: a - b, remainder: 0, hasRemainder: false };
+}
+const noBorrowSub = (a, b) => {
+  for (; b; a = Math.floor(a / 10), b = Math.floor(b / 10)) if (a % 10 < b % 10) return false;
+  return true;
+};
+
+const VERTICAL_MAKERS = { "+": ["add", makeAdd], "−": ["sub", makeSub], "×": ["mul", makeMul], "÷": ["div", makeDiv] };
+
+export function makeVerticalQuestion(stage, rng = Math.random, { ops = ["+", "−", "×", "÷"], avoid = new Set() } = {}) {
+  const inStage = Object.keys(VERTICAL_MAKERS).filter((op) => stage[VERTICAL_MAKERS[op][0]]);
+  const possible = inStage.filter((op) => ops.includes(op));
+  const use = possible.length ? possible : inStage;
   for (let tries = 0; tries < 20; tries++) {
     const op = pick(rng, use);
-    const q = op === "×" ? makeMul(stage.mul, rng) : makeDiv(stage.div, rng);
+    const [key, make] = VERTICAL_MAKERS[op];
+    const q = make(stage[key], rng);
     q.key = `${q.op}|${q.a}|${q.b}`;
     if (!avoid.has(q.key) || tries === 19) return q;
   }
@@ -185,4 +227,44 @@ export function longDivision(n, d) {
     cur -= product;
   });
   return { quotient: Number(q), remainder: cur, steps, firstCol: steps[0].col };
+}
+
+/** Column addition: carries[p] = carry written above place p. */
+export function longAddition(a, b) {
+  const carries = [];
+  let carry = 0;
+  const notes = [];
+  for (let p = 0, x = a, y = b; x || y || carry; p++, x = Math.floor(x / 10), y = Math.floor(y / 10)) {
+    const s = (x % 10) + (y % 10) + carry;
+    notes.push({ place: p, x: x % 10, y: y % 10, carryIn: carry, sum: s });
+    carry = Math.floor(s / 10);
+    if (carry) carries[p + 1] = carry;
+    if (!x && !y && !carry) break;
+  }
+  return { carries, result: a + b, notes };
+}
+
+/** Column subtraction with borrowing ("פריטה"). top[p] = digit after borrowing, changed[p] = it was changed. */
+export function longSubtraction(a, b) {
+  const top = String(a).split("").map(Number).reverse();
+  const orig = [...top];
+  const bot = String(b).split("").map(Number).reverse();
+  const changed = [];
+  const notes = [];
+  for (let p = 0; p < top.length; p++) {
+    const y = bot[p] || 0;
+    let borrowed = false;
+    if (top[p] < y) {
+      let q = p + 1;
+      while (top[q] === 0) q++;
+      top[q] -= 1;
+      changed[q] = true;
+      for (let k = q - 1; k > p; k--) { top[k] = 9; changed[k] = true; }
+      top[p] += 10;
+      changed[p] = true;
+      borrowed = true;
+    }
+    notes.push({ place: p, x: top[p], y, diff: top[p] - y, borrowed, orig: orig[p] });
+  }
+  return { top, orig, changed, result: a - b, notes };
 }

@@ -46,6 +46,7 @@
           <button class="tool" id="btn-hint" aria-label="רמז">💡<span class="lbl"> רמז</span></button>
           <button class="tool" id="btn-scratch" aria-label="טיוטה: ציור על התרגיל">✏️<span class="lbl"> טיוטה</span></button>
           <button class="tool" id="btn-scratch-clear" hidden aria-label="מחיקת הטיוטה">🧽</button>
+          <button class="tool next" id="btn-next" hidden>המשך ←</button>
         </div>
       </div>
       <div class="keypad" id="keypad" dir="ltr">
@@ -67,6 +68,11 @@
   <dialog id="dlg-badges">
     <div class="dlg-head"><h2>🏅 התגים שלי</h2><button class="icon-btn" data-close aria-label="סגירה">✕</button></div>
     <div id="badges-list" class="badges dlg-body"></div>
+  </dialog>
+
+  <dialog id="dlg-avatars">
+    <div class="dlg-head"><h2>🎭 בחירת דמות</h2><button class="icon-btn" data-close aria-label="סגירה">✕</button></div>
+    <div class="dlg-body"><p class="muted small">דמויות חדשות נפתחות כשעולים ברמה ⭐</p><div id="avatars-list" class="avatars"></div></div>
   </dialog>
 
   <dialog id="dlg-install">

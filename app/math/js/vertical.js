@@ -2,7 +2,7 @@
 // and a read-only worked solution. Numbers are always laid out left-to-right
 // in a CSS grid with one column per place value, even inside the RTL page.
 
-import { longMultiplication, longDivision } from "./curriculum.js";
+import { longMultiplication, longDivision, longAddition, longSubtraction } from "./curriculum.js";
 
 const digitsOf = (n) => String(n).split("");
 
@@ -43,7 +43,8 @@ export class VerticalBoard {
     this.cells = [];
     this.current = null;
     this.returnTo = null; // after writing a carry, go back to where we were
-    this.el = q.op === "×" ? this.buildMul(steps) : this.buildDiv();
+    this.rightToLeft = q.op !== "÷"; // + − × are written from the units; ÷ from the left
+    this.el = q.op === "÷" ? this.buildDiv() : q.op === "×" ? this.buildMul(steps) : this.buildAddSub();
     this.select(this.sequence[0]);
   }
 
@@ -103,6 +104,37 @@ export class VerticalBoard {
     const ansRow = Array(W).fill(null);
     this.answerCells = [];
     for (let p = 0; p < la + lb; p++) {
+      const cell = this.makeCell("answer", { place: p });
+      this.answerCells.push(cell);
+      ansRow[col(p)] = { input: cell };
+    }
+    this.sequence.push(...this.answerCells);
+    rows.push(ansRow);
+    return renderGrid(W, rows, "mul");
+  }
+
+  buildAddSub() {
+    const { a, b, op } = this.q;
+    const la = String(a).length, lb = String(b).length;
+    const ansLen = op === "+" ? Math.max(la, lb) + 1 : la;
+    const W = Math.max(ansLen, la, lb) + 1;
+    const col = (place) => W - 1 - place;
+    const rows = [];
+    // scratch row: carries (+) or borrowed digits (−)
+    const scratch = Array(W).fill(null);
+    for (let p = op === "+" ? 1 : 0; p < (op === "+" ? ansLen : la); p++) scratch[col(p)] = { input: this.makeCell("carry", { place: p }) };
+    rows.push(scratch);
+    const aRow = Array(W).fill(null);
+    digitsOf(a).reverse().forEach((d, p) => (aRow[col(p)] = { text: d, cls: "given" }));
+    rows.push(aRow);
+    const bRow = Array(W).fill(null).map(() => ({ cls: "ul" }));
+    digitsOf(b).reverse().forEach((d, p) => (bRow[col(p)] = { text: d, cls: "given ul" }));
+    bRow[col(Math.max(la, lb))] = { text: op, cls: "op ul" };
+    rows.push(bRow);
+    const ansRow = Array(W).fill(null);
+    this.answerCells = [];
+    this.partialRows = [];
+    for (let p = 0; p < ansLen; p++) {
       const cell = this.makeCell("answer", { place: p });
       this.answerCells.push(cell);
       ansRow[col(p)] = { input: cell };
@@ -195,7 +227,7 @@ export class VerticalBoard {
     const i = this.sequence.indexOf(this.current);
     if (i < 0) return;
     // multiplication types right-to-left, division left-to-right
-    const step = this.q.op === "×" ? -dir : dir;
+    const step = this.rightToLeft ? -dir : dir;
     const next = this.sequence[i + step];
     if (next) this.select(next);
   }
@@ -218,7 +250,7 @@ export class VerticalBoard {
   }
 
   read() {
-    if (this.q.op === "×") {
+    if (this.rightToLeft) {
       const r = VerticalBoard.readNumber([...this.answerCells].reverse());
       return { ...r, remainder: 0 };
     }
@@ -252,7 +284,7 @@ export class VerticalBoard {
       const s = String(n);
       return [...Array(Math.max(0, len - s.length)).fill(""), ...s.split("")];
     };
-    if (this.q.op === "×") {
+    if (this.rightToLeft) {
       const high = [...this.answerCells].reverse();
       markCells(high, padTo(this.q.answer, high.length));
       this.partialRows.forEach((cells, j) => {
@@ -281,7 +313,65 @@ export class VerticalBoard {
 // ---------------------------------------------------------------- worked solutions
 
 export function renderSolution(q) {
-  return q.op === "×" ? mulSolution(q) : divSolution(q);
+  return q.op === "×" ? mulSolution(q) : q.op === "÷" ? divSolution(q) : addSubSolution(q);
+}
+
+const PLACE_NAMES = ["אחדות", "עשרות", "מאות", "אלפים", "עשרות אלפים", "מאות אלפים"];
+
+function addSubSolution(q) {
+  const { a, b, op } = q;
+  const la = String(a).length, lb = String(b).length;
+  const result = op === "+" ? a + b : a - b;
+  const W = Math.max(String(result).length, la, lb) + 1;
+  const col = (p) => W - 1 - p;
+  const rows = [];
+  const notes = document.createElement("ol");
+  notes.className = "sol-notes";
+  const li = (html) => { const el = document.createElement("li"); el.innerHTML = html; notes.appendChild(el); };
+  const aRow = Array(W).fill(null);
+  if (op === "+") {
+    const { carries, notes: steps } = longAddition(a, b);
+    if (carries.some(Boolean)) {
+      const r = Array(W).fill(null);
+      carries.forEach((c, p) => c && (r[col(p)] = { text: String(c), cls: "carry-mark" }));
+      rows.push(r);
+    }
+    digitsOf(a).reverse().forEach((d, p) => (aRow[col(p)] = { text: d }));
+    steps.forEach((s) => {
+      if (s.place >= Math.max(la, lb)) return li(`${PLACE_NAMES[s.place]}: מורידים את ה-<bdi>${s.carryIn}</bdi> שהעברנו`);
+      const sum = `${s.x} + ${s.y}${s.carryIn ? ` + ${s.carryIn}` : ""} = ${s.sum}`;
+      li(`${PLACE_NAMES[s.place]}: <bdi>${sum}</bdi>${s.sum > 9 ? `. כותבים <bdi>${s.sum % 10}</bdi> ומעבירים <bdi>1</bdi>` : ""}`);
+    });
+  } else {
+    const { top, orig, changed, notes: steps } = longSubtraction(a, b);
+    if (changed.some(Boolean)) {
+      const r = Array(W).fill(null);
+      changed.forEach((c, p) => c && (r[col(p)] = { text: String(top[p]), cls: "carry-mark" }));
+      rows.push(r);
+    }
+    orig.forEach((d, p) => (aRow[col(p)] = { text: String(d), cls: changed[p] ? "crossed" : "" }));
+    steps.forEach((s) => {
+      if (s.place >= la) return;
+      const txt = s.borrowed
+        ? `<bdi>${s.orig} − ${s.y}</bdi> אי אפשר, פורטים מהמקום השמאלי: <bdi>${s.x} − ${s.y} = ${s.diff}</bdi>`
+        : `<bdi>${s.x} − ${s.y} = ${s.diff}</bdi>`;
+      li(`${PLACE_NAMES[s.place]}: ${txt}`);
+    });
+    li(`בדיקה: <bdi>${result} + ${b} = ${a}</bdi> ✔️`);
+  }
+  rows.push(aRow);
+  const bRow = Array(W).fill(null).map(() => ({ cls: "ul" }));
+  digitsOf(b).reverse().forEach((d, p) => (bRow[col(p)] = { text: d, cls: "ul" }));
+  bRow[col(Math.max(la, lb))] = { text: op, cls: "op ul" };
+  rows.push(bRow);
+  const res = Array(W).fill(null);
+  digitsOf(result).reverse().forEach((d, p) => (res[col(p)] = { text: d, cls: "result" }));
+  rows.push(res);
+  const wrap = document.createElement("div");
+  wrap.className = "solution";
+  wrap.appendChild(renderGrid(W, rows, "small"));
+  wrap.appendChild(notes);
+  return wrap;
 }
 
 function mulSolution(q) {

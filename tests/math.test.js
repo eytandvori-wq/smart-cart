@@ -2,7 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   FACT_STAGES, VERTICAL_STAGES, makeFactQuestion, makeVerticalQuestion, longDivision, longMultiplication, allowedOps,
+  longAddition, longSubtraction,
 } from "../app/math/js/curriculum.js";
+import { ADDSUB_STAGES, makeAddSubQuestion } from "../app/math/js/addsub.js";
+import { ORDER_STAGES, makeOrderQuestion, evaluateSteps } from "../app/math/js/order.js";
+import { WORD_STAGES, makeWordQuestion } from "../app/math/js/word.js";
+import { GEO_STAGES, makeGeoQuestion } from "../app/math/js/geometry.js";
+import { FRAC_STAGES, makeFracQuestion } from "../app/math/js/fractions.js";
+import { MODES, modesFor, makeQuestion } from "../app/math/js/modes.js";
 import { levelInfo, levelThreshold, factPoints, advanceStage, finishRound, updateDayStreak, currentDayStreak } from "../app/math/js/game.js";
 import { defaultProfile, loadState, saveState } from "../app/math/js/storage.js";
 
@@ -55,8 +62,16 @@ test("vertical questions match their stage", () => {
   for (const track of ["young", "older"]) {
     for (const stage of VERTICAL_STAGES[track]) {
       for (let i = 0; i < 300; i++) {
-        const q = makeVerticalQuestion(stage, rng, { ops: ["×", "÷"] });
-        if (q.op === "×") {
+        const q = makeVerticalQuestion(stage, rng);
+        if (q.op === "+") {
+          assert.equal(q.answer, q.a + q.b);
+          assert.equal(String(q.a).length, stage.add.a);
+        } else if (q.op === "−") {
+          assert.equal(q.answer, q.a - q.b);
+          assert.ok(q.answer > 0);
+          assert.equal(String(q.a).length, stage.sub.a);
+          if (stage.sub.noBorrow) assert.deepEqual(longSubtraction(q.a, q.b).changed.filter(Boolean), []);
+        } else if (q.op === "×") {
           assert.equal(q.answer, q.a * q.b);
           const aLens = [].concat(stage.mul.a);
           assert.ok(aLens.includes(String(q.a).length));
@@ -114,15 +129,14 @@ test("levels and points", () => {
   assert.equal(factPoints({ firstTry: false, streak: 0, fast: false }), 5);
 });
 
-test("stage unlocks after two good rounds", () => {
-  let p = { stage: 0, good: 0 };
-  let r = advanceStage(p, 0.9, 3);
-  assert.equal(r.unlocked, false);
-  r = advanceStage(r.progress, 0.8, 3);
+test("a good round unlocks the next stage", () => {
+  let r = advanceStage({ stage: 0, good: 0 }, 0.9, 3);
   assert.equal(r.unlocked, true);
   assert.equal(r.progress.stage, 1);
+  r = advanceStage(r.progress, 0.6, 3);
+  assert.equal(r.unlocked, false);
   // never past the last stage
-  r = advanceStage({ stage: 2, good: 1 }, 1, 3);
+  r = advanceStage({ stage: 2, good: 0 }, 1, 3);
   assert.equal(r.progress.stage, 2);
 });
 
@@ -145,7 +159,8 @@ test("finishing a round updates points, history and badges", () => {
   assert.equal(p.points, 50);
   assert.ok(p.badges.includes("first_round") && p.badges.includes("perfect"));
   assert.equal(p.history[0].points, 170);
-  assert.equal(p.progress.facts.good, 1);
+  assert.equal(p.progress.facts.stage, 1);
+  assert.ok(res.unlocked);
 });
 
 test("storage round-trips and fills in new fields", () => {
@@ -160,4 +175,95 @@ test("storage round-trips and fills in new fields", () => {
   assert.equal(back.profiles.boy.settings.steps, false);
   storage.setItem("math-quest-v1", "{not json");
   assert.equal(loadState(storage).profiles.girl.points, 0);
+});
+
+test("column addition and subtraction", () => {
+  assert.equal(longAddition(47, 58).result, 105);
+  assert.deepEqual(longAddition(47, 58).carries.filter(Boolean), [1, 1]);
+  const s = longSubtraction(400, 123);
+  assert.equal(s.result, 277);
+  assert.deepEqual(s.top, [10, 9, 3]);
+  for (let a = 100; a < 1000; a += 37) for (const b of [9, 58, 99]) {
+    const r = longSubtraction(a, b);
+    const digits = r.notes.map((n) => n.diff).reverse().join("");
+    assert.equal(Number(digits), a - b);
+  }
+});
+
+test("addition and subtraction questions", () => {
+  const rng = seeded(11);
+  for (const track of ["young", "older"]) for (const stage of ADDSUB_STAGES[track]) for (let i = 0; i < 300; i++) {
+    const q = makeAddSubQuestion(stage, rng);
+    assert.equal(q.op === "+" ? q.a + q.b : q.a - q.b, q.c);
+    assert.ok(q.c >= 0 && q.a > 0 && q.b > 0, JSON.stringify(q));
+    assert.equal(q.answer, q[q.missing]);
+  }
+  // the first stage stays within 10
+  for (let i = 0; i < 200; i++) assert.ok(makeAddSubQuestion(ADDSUB_STAGES.young[0], rng).c <= 10);
+});
+
+test("order of operations: evaluation and generated questions", () => {
+  assert.equal(evaluateSteps("2 + 3 × 4").value, 14);
+  assert.equal(evaluateSteps("(2 + 3) × 4").value, 20);
+  assert.equal(evaluateSteps("20 − 12 ÷ 3").value, 16);
+  assert.equal(evaluateSteps("8 − 3 − 2").value, 3);
+  assert.equal(evaluateSteps("2 × (3 + 4 × 5)").value, 46);
+  assert.equal(evaluateSteps("7 ÷ 2"), null); // not whole
+  assert.deepEqual(evaluateSteps("2 + 3 × 4").steps.map((s) => s.calc), ["3 × 4 = 12", "2 + 12 = 14"]);
+  const rng = seeded(5);
+  for (const track of ["young", "older"]) for (const stage of ORDER_STAGES[track]) for (let i = 0; i < 100; i++) {
+    const q = makeOrderQuestion(stage, rng);
+    const expr = q.key;
+    assert.equal(evaluateSteps(expr).value, q.answer);
+    assert.ok(q.answer >= 0 && q.answer <= stage.limit);
+  }
+});
+
+test("word problems have whole positive answers", () => {
+  const rng = seeded(9);
+  for (const track of ["young", "older"]) for (const stage of WORD_STAGES[track]) for (let i = 0; i < 300; i++) {
+    const q = makeWordQuestion(stage, rng);
+    assert.ok(Number.isInteger(q.answer) && q.answer >= 0, q.html);
+    assert.ok(!/undefined|NaN/.test(q.html + q.explain), q.html);
+  }
+});
+
+test("geometry questions", () => {
+  const rng = seeded(13);
+  for (const track of ["young", "older"]) for (const stage of GEO_STAGES[track]) for (let i = 0; i < 200; i++) {
+    const q = makeGeoQuestion(stage, rng);
+    assert.ok(!/undefined|NaN/.test(q.html + q.explain), q.html);
+    if (q.choices) {
+      assert.ok(q.answerIndex >= 0 && q.answerIndex < q.choices.length);
+      assert.equal(new Set(q.choices).size, q.choices.length);
+    } else assert.ok(Number.isInteger(q.answer) && q.answer > 0, q.html);
+  }
+});
+
+test("fraction questions", () => {
+  const rng = seeded(17);
+  for (const stage of FRAC_STAGES.older) for (let i = 0; i < 200; i++) {
+    const q = makeFracQuestion(stage, rng);
+    assert.ok(!/undefined|NaN/.test(q.html + q.explain), q.html);
+    if (q.choices) assert.ok(q.answerIndex >= 0);
+    else { assert.ok(Number.isInteger(q.answer) && q.answer >= 0); assert.ok(q.html.includes("{{blank}}")); }
+  }
+});
+
+test("every mode makes questions for each child, including the mix", () => {
+  const rng = seeded(21);
+  for (const id of ["boy", "girl"]) {
+    const p = defaultProfile(id);
+    const modes = modesFor(p.track);
+    assert.equal(modes.includes("frac"), id === "girl");
+    for (const m of modes) for (let i = 0; i < 30; i++) {
+      const q = makeQuestion(m, p, rng);
+      assert.ok(q.mode && MODES[q.mode]);
+    }
+    // the last stage of each mode works too
+    for (const m of modes.filter((x) => MODES[x].stages)) {
+      p.progress[m].stage = MODES[m].stages[p.track].length - 1;
+      makeQuestion(m, p, rng);
+    }
+  }
 });

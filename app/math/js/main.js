@@ -1,8 +1,8 @@
 // UI: screens, game loop, keypad, parent settings, install help.
 
-import { FACT_STAGES, VERTICAL_STAGES, allowedOps, makeFactQuestion, makeVerticalQuestion } from "./curriculum.js";
+import { MODES, modesFor, stagesOf, makeQuestion } from "./modes.js";
 import {
-  ROUND_LENGTH, SPEED_SECONDS, BADGES, gt, levelInfo, factPoints, verticalPoints, finishRound,
+  SPEED_SECONDS, BADGES, AVATARS, gt, levelInfo, factPoints, verticalPoints, finishRound,
   checkLiveBadges, currentDayStreak, todayStr, praise, encourage,
 } from "./game.js";
 import { loadState, saveState, defaultProfile, PROFILE_IDS, requestPersistence } from "./storage.js";
@@ -13,6 +13,8 @@ import { play, setSoundEnabled } from "./sound.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const BLANK = `<span class="blank" id="blank"><span id="answer-text"></span></span>`;
+const MAX_DIGITS = 6;
 
 const state = loadState();
 let activeId = null;
@@ -21,8 +23,7 @@ let deferredInstall = null;
 
 const profile = () => state.profiles[activeId];
 const persist = () => saveState(state);
-const stagesFor = (mode, p) => (mode === "facts" ? FACT_STAGES : VERTICAL_STAGES)[p.track];
-const MODE_NAMES = { facts: "כפל וחילוק 1 עד 10", vertical: "כפל וחילוק במאונך" };
+const progressOf = (p, mode) => (p.progress[mode] ||= { stage: 0, good: 0 });
 
 setSoundEnabled(state.sound);
 
@@ -74,34 +75,34 @@ function renderHome() {
   const lv = levelInfo(p.points, p.gender);
   const days = currentDayStreak(p.day, todayStr());
   const g = p.gender;
-  const modeCard = (mode, icon, desc) => {
-    const stages = stagesFor(mode, p);
-    const st = p.progress[mode].stage;
-    const good = p.progress[mode].good;
-    const last = st === stages.length - 1;
-    return `<div class="mode-card">
-      <div class="mode-icon">${icon}</div>
-      <div class="mode-body">
-        <h3>${MODE_NAMES[mode]}</h3>
-        <p class="muted small">${desc}</p>
-        <p class="stage">שלב <bdi>${st + 1}</bdi> מתוך <bdi>${stages.length}</bdi>: <b>${stages[st].name}</b></p>
-        <div class="stage-dots" aria-hidden="true">${stages.map((_, i) => `<span class="${i < st ? "done" : i === st ? "now" : ""}"></span>`).join("")}</div>
-        ${last ? "" : `<p class="muted small">${good ? "עוד סיבוב טוב אחד ונפתח שלב חדש! 🔓" : "שני סיבובים עם 80% הצלחה פותחים שלב חדש"}</p>`}
-      </div>
-      <button class="btn big start" data-mode="${mode}">${gt(g, "שחק", "שחקי")} ▶</button>
-    </div>`;
+  const tile = (id) => {
+    const m = MODES[id];
+    const stages = stagesOf(id, p.track);
+    const desc = m.desc[p.track];
+    if (!stages.length)
+      return `<button class="mode-tile wide" data-mode="${id}"><span class="mode-icon">${m.icon}</span><span class="mt-body"><b>${m.name}</b><span class="muted small">${desc}</span></span><span class="go">▶</span></button>`;
+    const st = progressOf(p, id).stage;
+    const pct = Math.round((st / Math.max(1, stages.length - 1)) * 100);
+    const done = st === stages.length - 1;
+    return `<button class="mode-tile" data-mode="${id}">
+      <span class="mode-icon">${m.icon}</span>
+      <b>${m.name}</b>
+      <span class="muted small">${desc}</span>
+      <span class="stage">שלב <bdi>${st + 1}</bdi> מתוך <bdi>${stages.length}</bdi>${done ? " 👑" : ""}</span>
+      <span class="stage-name">${stages[st].name}</span>
+      <span class="progress thin"><span style="width:${pct}%"></span></span>
+    </button>`;
   };
-  const ops = p.settings.ops;
   $("#s-home").innerHTML = `
     <div class="home-top">
       <button class="btn ghost" id="switch-player">→ החלפת שחקן</button>
     </div>
     <div class="player-card">
-      <div class="avatar">${esc(p.avatar)}</div>
+      <button class="avatar avatar-btn" id="pick-avatar" aria-label="החלפת דמות">${esc(p.avatar)}<span class="edit">✏️</span></button>
       <div class="player-info">
         <div class="pname">${esc(p.name)}</div>
         <div class="plevel">${lv.emoji} רמה <bdi>${lv.level}</bdi>: ${lv.title}</div>
-        <div class="progress" title="עוד ${lv.toNext} נקודות לרמה הבאה"><span style="width:${lv.pct}%"></span></div>
+        <div class="progress"><span style="width:${lv.pct}%"></span></div>
         <div class="muted small">עוד <bdi>${lv.toNext}</bdi> נקודות לרמה הבאה</div>
       </div>
     </div>
@@ -111,25 +112,16 @@ function renderHome() {
       <button class="stat" id="open-badges"><b>🏅 <bdi>${p.badges.length}</bdi></b><span>תגים</span></button>
       <div class="stat"><b>⚡ <bdi>${p.bestStreak}</bdi></b><span>שיא רצף</span></div>
     </div>
-    <div class="chips" role="radiogroup" aria-label="סוג תרגילים">
-      ${[["mix", "מעורב ✖️➗"], ["×", "רק כפל ✖️"], ["÷", "רק חילוק ➗"]]
-        .map(([v, l]) => `<button class="chip ${ops === v ? "on" : ""}" data-ops="${v}" role="radio" aria-checked="${ops === v}">${l}</button>`).join("")}
-    </div>
-    ${modeCard("facts", "🔢", p.track === "young" ? "מתחילים מלוח הכפל הקטן ומתקדמים לאט עד 10" : "כל לוח הכפל, חילוק ומספר חסר")}
-    ${modeCard("vertical", "📐", p.track === "young" ? "תרגילים במאונך עם מספרים נוחים" : "דו-ספרתי ותלת-ספרתי, בדיוק כמו במחברת")}
+    <h3 class="section-title">${gt(g, "במה תרצה להתאמן?", "במה תרצי להתאמן?")}</h3>
+    <p class="muted small center">סיבוב עם 80% הצלחה פותח את השלב הבא 🔓</p>
+    <div class="mode-grid">${modesFor(p.track).map(tile).join("")}</div>
     ${p.history.length ? `<div class="card"><h3>סיבובים אחרונים</h3><ul class="history">
-      ${p.history.slice(0, 5).map((h) => `<li><span>${h.mode === "facts" ? "🔢" : "📐"} ${h.date.split("-").reverse().slice(0, 2).join("/")}</span><span><bdi>${h.correct}/${h.total}</bdi> נכונות</span><span>⭐ <bdi>+${h.points}</bdi></span></li>`).join("")}
+      ${p.history.slice(0, 5).map((h) => `<li><span>${MODES[h.mode]?.icon || "🎲"} ${h.date.split("-").reverse().slice(0, 2).join("/")}</span><span><bdi>${h.correct}/${h.total}</bdi> נכונות</span><span>⭐ <bdi>+${h.points}</bdi></span></li>`).join("")}
     </ul></div>` : ""}`;
   $("#switch-player").onclick = renderProfiles;
   $("#open-badges").onclick = openBadges;
-  $("#s-home").querySelectorAll(".chip").forEach((c) =>
-    c.addEventListener("click", () => {
-      p.settings.ops = c.dataset.ops;
-      persist();
-      renderHome();
-    })
-  );
-  $("#s-home").querySelectorAll(".start").forEach((b) => b.addEventListener("click", () => startRound(b.dataset.mode)));
+  $("#pick-avatar").onclick = openAvatars;
+  $("#s-home").querySelectorAll(".mode-tile").forEach((b) => b.addEventListener("click", () => startRound(b.dataset.mode)));
   show("s-home");
 }
 
@@ -137,15 +129,12 @@ function renderHome() {
 
 function startRound(mode) {
   const p = profile();
-  const stages = stagesFor(mode, p);
-  const stage = stages[p.progress[mode].stage];
-  let ops = allowedOps(stage.ops || (stage.div ? ["×", "÷"] : ["×"]), p.settings.ops);
-  if (mode === "vertical" && !stage.div) ops = ["×"];
   game = {
-    mode, stage, ops,
-    total: ROUND_LENGTH[mode][p.track],
+    mode,
+    total: MODES[mode].length[p.track],
     index: 0, correct: 0, points: 0, streak: 0, maxStreak: 0,
-    recent: new Set(), newBadges: [],
+    recent: new Set(), newBadges: [], results: [],
+    levelAtStart: levelInfo(p.points).level,
   };
   show("s-game");
   nextQuestion();
@@ -153,28 +142,29 @@ function startRound(mode) {
 
 function nextQuestion() {
   const p = profile();
-  game.attempts = 0;
-  game.waiting = false;
-  game.locked = false;
-  game.answer = "";
-  game.hintShown = false;
-  game.q = game.mode === "facts"
-    ? makeFactQuestion(game.stage, Math.random, { ops: game.ops, weak: p.weak, avoid: game.recent })
-    : makeVerticalQuestion(game.stage, Math.random, { ops: game.ops, avoid: game.recent });
-  game.recent.add(game.q.key);
+  Object.assign(game, { attempts: 0, waiting: false, locked: false, answer: "", hintShown: false, board: null });
+  const q = (game.q = makeQuestion(game.mode, p, Math.random, game.recent));
+  game.recent.add(q.key);
   renderGameTop();
   setFeedback("");
   setCheckKey(false);
   const area = $("#problem");
   area.innerHTML = "";
+  area.scrollTop = 0;
   const content = document.createElement("div");
   content.className = "problem-content";
   area.appendChild(content);
-  if (game.mode === "facts") {
-    content.innerHTML = `<div class="fact" dir="ltr">${factTokens(game.q)}</div><div class="explain" id="explain"></div>`;
-    game.board = null;
+  const stageName = MODES[game.mode].stages ? "" : `<p class="mix-tag">${MODES[q.mode].icon} ${MODES[q.mode].name}</p>`;
+  if (q.kind === "fact") {
+    content.innerHTML = `${stageName}<div class="fact" dir="ltr">${factTokens(q)}</div><div class="explain" id="explain"></div>`;
+  } else if (q.kind === "prompt") {
+    const html = q.html.includes("{{blank}}") ? q.html.replace("{{blank}}", BLANK) : q.html;
+    const choices = q.choices
+      ? `<div class="choices">${q.choices.map((c, i) => `<button class="choice" data-i="${i}">${c}</button>`).join("")}</div>`
+      : "";
+    content.innerHTML = `${stageName}<div class="prompt">${html}</div>${choices}<div class="explain" id="explain"></div>`;
+    content.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => checkChoice(Number(b.dataset.i), b)));
   } else {
-    const q = game.q;
     const title = document.createElement("p");
     title.className = "v-title";
     title.innerHTML = `<bdi dir="ltr">${q.a} ${q.op} ${q.b} = ?</bdi>`;
@@ -186,9 +176,12 @@ function nextQuestion() {
     content.appendChild(game.board.el);
     const tip = document.createElement("p");
     tip.className = "muted small v-tip";
-    tip.textContent = q.op === "×"
-      ? "ממלאים מימין לשמאל, מהאחדות. המשבצות הקטנות למעלה הן לזכירה (לא נבדקות)."
-      : q.hasRemainder ? "כותבים את התוצאה מעל הקו, משמאל לימין. אם נשאר משהו, רושמים אותו בשארית." : "כותבים את התוצאה מעל הקו, משמאל לימין.";
+    tip.textContent = {
+      "+": "ממלאים מימין לשמאל, מהאחדות. במשבצות הקטנות למעלה רושמים מה מעבירים (לא נבדק).",
+      "−": "ממלאים מימין לשמאל, מהאחדות. במשבצות הקטנות למעלה אפשר לרשום פריטה (לא נבדק).",
+      "×": "ממלאים מימין לשמאל, מהאחדות. המשבצות הקטנות למעלה הן לזכירה (לא נבדקות).",
+      "÷": q.hasRemainder ? "כותבים את התוצאה מעל הקו, משמאל לימין. אם נשאר משהו, רושמים אותו בשארית." : "כותבים את התוצאה מעל הקו, משמאל לימין.",
+    }[q.op];
     content.appendChild(tip);
     const sol = document.createElement("div");
     sol.id = "explain";
@@ -198,38 +191,44 @@ function nextQuestion() {
   game.scratch = new Scratchpad(content);
   $("#btn-scratch").classList.remove("on");
   $("#btn-scratch-clear").hidden = true;
-  $("#btn-hint").hidden = !(game.mode === "facts" && p.settings.hints);
+  $("#btn-hint").hidden = !(p.settings.hints && (q.kind === "fact" || (q.kind === "prompt" && q.hint)));
+  $("#keypad").hidden = Boolean(q.choices);
+  $("#btn-next").hidden = true;
   startTimer();
 }
 
 function factTokens(q) {
-  const box = `<span class="blank" id="blank"><span id="answer-text"></span></span>`;
-  const t = (k) => (q.missing === k ? box : `<span class="num">${q[k]}</span>`);
+  const t = (k) => (q.missing === k ? BLANK : `<span class="num">${q[k]}</span>`);
   return `${t("a")}<span class="op">${q.op}</span>${t("b")}<span class="op">=</span>${t("c")}`;
 }
 
 function renderGameTop() {
   const p = profile();
   $("#g-progress").innerHTML = Array.from({ length: game.total }, (_, i) =>
-    `<span class="${i < game.index ? (game.results?.[i] ? "ok" : "bad") : i === game.index ? "now" : ""}"></span>`).join("");
+    `<span class="${i < game.index ? (game.results[i] ? "ok" : "bad") : i === game.index ? "now" : ""}"></span>`).join("");
   $("#g-streak").innerHTML = `🔥 <bdi>${game.streak}</bdi>`;
   $("#g-points").innerHTML = `⭐ <bdi>${p.points}</bdi>`;
+}
+
+function timerOn() {
+  return profile().settings.timer && game.q.kind !== "vertical";
 }
 
 function startTimer() {
   const bar = $("#timer");
   const p = profile();
   game.startedAt = performance.now();
-  const on = game.mode === "facts" && p.settings.timer;
-  bar.hidden = !on;
-  if (!on) return;
+  bar.hidden = !timerOn();
+  if (bar.hidden) return;
   const span = bar.firstElementChild;
+  const secs = SPEED_SECONDS[p.track] * (game.q.kind === "prompt" ? 2 : 1);
   span.style.transition = "none";
   span.style.width = "100%";
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    span.style.transition = `width ${SPEED_SECONDS[p.track]}s linear`;
+    span.style.transition = `width ${secs}s linear`;
     span.style.width = "0%";
   }));
+  game.speedLimit = secs * 1000;
 }
 
 function stopTimer() {
@@ -248,16 +247,18 @@ function setCheckKey(cont) {
   const k = $('#keypad [data-k="ok"]');
   k.textContent = cont ? "המשך ←" : "בדיקה ✓";
   k.classList.toggle("continue", cont);
+  // choice questions hide the keypad: show a separate "continue" button instead
+  $("#btn-next").hidden = !(cont && game.q.choices);
 }
 
 function onKey(k) {
   if (!game || $("#s-game").hidden) return;
   if (k === "ok") return game.waiting ? advance() : check();
-  if (game.locked || game.waiting) return;
+  if (game.locked || game.waiting || game.q.choices) return;
   play("tap");
-  if (game.mode === "facts") {
+  if (game.q.kind !== "vertical") {
     if (k === "back") game.answer = game.answer.slice(0, -1);
-    else if (game.answer.length < 3) game.answer = (game.answer === "0" ? "" : game.answer) + k;
+    else if (game.answer.length < MAX_DIGITS) game.answer = (game.answer === "0" ? "" : game.answer) + k;
     $("#answer-text").textContent = game.answer;
     $("#blank").classList.remove("wrong");
   } else if (k === "back") game.board.back();
@@ -265,28 +266,42 @@ function onKey(k) {
 }
 
 function check() {
-  if (game.locked || game.waiting) return;
+  if (game.locked || game.waiting || game.q.choices) return;
   const p = profile();
   const q = game.q;
   let correct;
-  if (game.mode === "facts") {
+  if (q.kind !== "vertical") {
     if (!game.answer) return nudge(gt(p.gender, "כתוב תשובה במקלדת 👇", "כתבי תשובה במקלדת 👇"));
     correct = Number(game.answer) === q.answer;
   } else {
     const r = game.board.read();
-    if (r.status === "empty") return nudge(gt(p.gender, "עוד לא כתבת תשובה 🙂", "עוד לא כתבת תשובה 🙂"));
+    if (r.status === "empty") return nudge("עוד לא כתבת תשובה 🙂");
     if (r.status === "gap") return nudge("יש משבצת ריקה באמצע המספר");
     if (r.status === "short")
-      return nudge(game.q.op === "÷" ? "הספרה האחרונה של התוצאה נכתבת מעל הספרה האחרונה במספר 👆" : "חסרה ספרת האחדות (המשבצת הימנית)");
+      return nudge(q.op === "÷" ? "הספרה האחרונה של התוצאה נכתבת מעל הספרה האחרונה במספר 👆" : "חסרה ספרת האחדות (המשבצת הימנית)");
     correct = game.board.isCorrect();
   }
   game.attempts += 1;
   correct ? onCorrect() : onWrong();
 }
 
+function checkChoice(i, btn) {
+  if (game.locked || game.waiting || btn.disabled) return;
+  game.attempts += 1;
+  game.chosen = btn;
+  if (i === game.q.answerIndex) {
+    btn.classList.add("right");
+    onCorrect();
+  } else {
+    btn.classList.add("wrong");
+    btn.disabled = true;
+    onWrong();
+  }
+}
+
 function nudge(msg) {
   setFeedback(msg, "info");
-  const el = game.mode === "facts" ? $("#blank") : game.board.el;
+  const el = game.q.kind === "vertical" ? game.board.el : $("#blank");
   el.classList.remove("shake");
   void el.offsetWidth;
   el.classList.add("shake");
@@ -301,25 +316,29 @@ function onCorrect() {
   if (firstTry) game.streak += 1;
   game.maxStreak = Math.max(game.maxStreak, game.streak);
   p.bestStreak = Math.max(p.bestStreak, game.streak);
+  const stageBonus = 2 * (progressOf(p, q.mode).stage || 0);
   let pts;
-  if (game.mode === "facts") {
-    const fast = p.settings.timer && performance.now() - game.startedAt < SPEED_SECONDS[p.track] * 1000;
-    pts = factPoints({ firstTry, streak: game.streak, fast });
-    if (p.weak[q.key]) p.weak[q.key] = Math.max(0, p.weak[q.key] - 1) || undefined;
-    $("#blank").classList.add("right");
-  } else {
-    pts = verticalPoints(q, firstTry);
+  if (q.kind === "vertical") {
+    pts = verticalPoints(q, firstTry) + stageBonus;
     p.stats.vertical += 1;
     game.board.mark();
     game.board.setDisabled(true);
+  } else {
+    const fast = timerOn() && performance.now() - game.startedAt < game.speedLimit;
+    pts = factPoints({ firstTry, streak: game.streak, fast, base: (q.base || 10) + stageBonus });
+    if (p.weak[q.key]) p.weak[q.key] = Math.max(0, p.weak[q.key] - 1) || undefined;
+    if (q.kind === "fact") $("#blank").classList.add("right");
+    else if (!q.choices) $("#blank")?.classList.add("right");
   }
   if (q.op === "÷") p.stats.division += 1;
   p.stats.correct += 1;
   p.stats.answered += 1;
+  p.stats.byMode[q.mode] = (p.stats.byMode[q.mode] || 0) + 1;
+  const before = levelInfo(p.points).level;
   p.points += pts;
   game.points += pts;
   game.correct += 1;
-  (game.results ||= [])[game.index] = true;
+  game.results[game.index] = true;
   const fresh = checkLiveBadges(p);
   game.newBadges.push(...fresh);
   persist();
@@ -327,9 +346,14 @@ function onCorrect() {
   confetti(game.streak >= 5 ? 40 : 18);
   const streakTxt = game.streak >= 3 ? ` <span class="streak-pop">🔥 <bdi>${game.streak}</bdi> ברצף!</span>` : "";
   setFeedback(`${praise(p.gender)} <b class="plus">+<bdi>${pts}</bdi></b>${streakTxt}`, "good");
-  if (fresh.length) toast(`תג חדש! ${fresh.map((b) => `${b.emoji} ${b.name}`).join(", ")}`);
+  const after = levelInfo(p.points, p.gender);
+  if (after.level > before) {
+    play("fanfare");
+    const newAvatars = AVATARS.filter(([, l]) => l === after.level).map(([e]) => e).join(" ");
+    toast(`${gt(p.gender, "עלית", "עלית")} לרמה ${after.level}! ${after.emoji} ${after.title}${newAvatars ? `<br>דמויות חדשות: ${newAvatars}` : ""}`);
+  } else if (fresh.length) toast(`תג חדש! ${fresh.map((b) => `${b.emoji} ${b.name}`).join(", ")}`);
   renderGameTop();
-  game.autoNext = setTimeout(advance, game.mode === "facts" ? 1100 : 1600);
+  game.autoNext = setTimeout(advance, q.kind === "fact" ? 1100 : 1700);
   game.waiting = true;
   $("#btn-hint").hidden = true;
   setCheckKey(true);
@@ -342,20 +366,27 @@ function onWrong() {
   game.streak = 0;
   play("wrong");
   renderGameTop();
-  if (game.mode === "facts") {
-    $("#blank").classList.add("wrong");
-    if (young && game.attempts === 1) {
-      // one more try for the younger child, with a hint
+  if (q.kind !== "vertical") {
+    if (!q.choices) $("#blank").classList.add("wrong");
+    // a second try with a hint: always for the younger child, and for choice questions with 3+ options
+    if ((young || (q.choices && q.choices.length > 2)) && game.attempts === 1) {
       game.answer = "";
-      $("#answer-text").textContent = "";
-      setFeedback("כמעט! הנה רמז, נסה שוב 💡", "info");
+      if (!q.choices) $("#answer-text").textContent = "";
+      setFeedback(gt(p.gender, "כמעט! נסה שוב 💡", "כמעט! נסי שוב 💡"), "info");
       showHint();
       return;
     }
     stopTimer();
-    p.weak[q.key] = (p.weak[q.key] || 0) + 2;
-    $("#answer-text").innerHTML = `<s>${esc(game.answer)}</s> <span class="fix">${q.answer}</span>`;
-    $("#explain").innerHTML = factExplanation(q, young);
+    if (q.kind === "fact" && (q.op === "×" || q.op === "÷") && q.mode === "facts") p.weak[q.key] = (p.weak[q.key] || 0) + 2;
+    if (q.choices) {
+      document.querySelectorAll(".choice").forEach((b, i) => {
+        b.disabled = true;
+        if (i === q.answerIndex) b.classList.add("right");
+      });
+    } else {
+      $("#answer-text").innerHTML = `<s>${esc(game.answer)}</s> <span class="fix">${q.answer}</span>`;
+    }
+    $("#explain").innerHTML = q.kind === "fact" ? factExplanation(q, young) : q.explain;
   } else {
     game.board.mark();
     if (game.attempts === 1) {
@@ -366,10 +397,10 @@ function onWrong() {
     const ex = $("#explain");
     ex.innerHTML = `<h4>ככה פותרים:</h4>`;
     ex.appendChild(renderSolution(q));
-    setTimeout(() => ex.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }
+  setTimeout(() => $("#explain")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
   p.stats.answered += 1;
-  (game.results ||= [])[game.index] = false;
+  game.results[game.index] = false;
   persist();
   game.waiting = true;
   $("#btn-hint").hidden = true;
@@ -379,9 +410,12 @@ function onWrong() {
 }
 
 function showHint() {
-  if (game.mode !== "facts" || game.hintShown) return;
+  const q = game.q;
+  if (game.hintShown || q.kind === "vertical") return;
+  const html = q.kind === "fact" ? factHint(q, profile().track === "young") : q.hint;
+  if (!html) return;
   game.hintShown = true;
-  $("#explain").innerHTML = `<div class="hint">${factHint(game.q, profile().track === "young")}</div>`;
+  $("#explain").innerHTML = `<div class="hint">${html}</div>`;
   game.scratch.resize();
 }
 
@@ -394,14 +428,19 @@ function advance() {
 
 function endRound() {
   const p = profile();
-  const stages = stagesFor(game.mode, p);
+  const stages = stagesOf(game.mode, p.track);
   const res = finishRound(p, { mode: game.mode, correct: game.correct, total: game.total, points: game.points, maxStreak: game.maxStreak }, stages.length);
   persist();
   const badges = [...game.newBadges, ...res.newBadges];
   const g = p.gender;
   const ratio = res.accuracy;
   const stars = ratio === 1 ? 3 : ratio >= 0.7 ? 2 : 1;
-  const headline = ratio === 1 ? gt(g, "מושלם! אתה אלוף!", "מושלם! את אלופה!") : ratio >= 0.7 ? "עבודה מצוינת!" : gt(g, "כל הכבוד שהתאמנת! כל סיבוב משפר 💪", "כל הכבוד שהתאמנת! כל סיבוב משפר 💪");
+  const headline = ratio === 1 ? gt(g, "מושלם! אתה אלוף!", "מושלם! את אלופה!") : ratio >= 0.7 ? "עבודה מצוינת!" : "כל הכבוד שהתאמנת! כל סיבוב משפר 💪";
+  const st = stages.length ? p.progress[game.mode].stage : 0;
+  const nextMsg = !stages.length ? ""
+    : res.unlocked ? `<div class="unlock">🔓 נפתח שלב חדש: <b>${stages[st].name}</b></div>`
+    : st === stages.length - 1 && ratio >= 0.8 ? `<div class="unlock">👑 ${gt(g, "סיימת", "סיימת")} את כל השלבים כאן!</div>`
+    : ratio < 0.8 ? `<p class="muted">עוד סיבוב עם <bdi>80%</bdi> הצלחה ונפתח את השלב הבא 💪</p>` : "";
   $("#s-summary").innerHTML = `
     <div class="summary card">
       <div class="stars">${"⭐".repeat(stars)}${"☆".repeat(3 - stars)}</div>
@@ -412,10 +451,10 @@ function endRound() {
         <li>בונוס סיום סיבוב${res.perfect ? " + סיבוב מושלם" : ""}: <b>+<bdi>${res.bonus}</bdi></b></li>
         <li>הרצף הכי ארוך: <b>🔥 <bdi>${game.maxStreak}</bdi></b></li>
       </ul>
-      ${res.unlocked ? `<div class="unlock">🔓 נפתח שלב חדש: <b>${stages[p.progress[game.mode].stage].name}</b></div>` : ""}
+      ${nextMsg}
       ${badges.length ? `<div class="new-badges"><h3>תגים חדשים</h3>${badges.map((b) => `<div class="badge got"><span>${b.emoji}</span><b>${b.name}</b></div>`).join("")}</div>` : ""}
       <div class="sum-actions">
-        <button class="btn big" id="again">עוד סיבוב 🔁</button>
+        <button class="btn big" id="again">${res.unlocked ? "לשלב הבא 🚀" : "עוד סיבוב 🔁"}</button>
         <button class="btn ghost" id="to-home">לתפריט</button>
       </div>
     </div>`;
@@ -463,7 +502,7 @@ function toast(html) {
   t.innerHTML = html;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 3000);
+  toastTimer = setTimeout(() => (t.hidden = true), 3200);
 }
 
 function confirmDialog(text, okLabel, onOk) {
@@ -483,20 +522,40 @@ function openBadges() {
   $("#dlg-badges").showModal();
 }
 
+function openAvatars() {
+  const p = profile();
+  const lv = levelInfo(p.points).level;
+  const box = $("#avatars-list");
+  box.innerHTML = AVATARS.map(([e, l]) => {
+    const open = l <= lv;
+    return `<button class="avatar-opt ${e === p.avatar ? "on" : ""}" data-e="${e}" ${open ? "" : "disabled"}>
+      <span>${open ? e : "🔒"}</span>${open ? "" : `<small>רמה <bdi>${l}</bdi></small>`}</button>`;
+  }).join("");
+  box.querySelectorAll(".avatar-opt:not([disabled])").forEach((b) =>
+    b.addEventListener("click", () => {
+      p.avatar = b.dataset.e;
+      persist();
+      $("#dlg-avatars").close();
+      renderHome();
+    })
+  );
+  $("#dlg-avatars").showModal();
+}
+
 function openParent() {
   const box = $("#parent-body");
   box.innerHTML = `
     <label class="row"><span>🔊 צלילים</span><input type="checkbox" id="pp-sound" ${state.sound ? "checked" : ""}></label>
     ${PROFILE_IDS.map((id) => {
       const p = state.profiles[id];
-      const fs = FACT_STAGES[p.track], vs = VERTICAL_STAGES[p.track];
       const opt = (stages, cur) => stages.map((s, i) => `<option value="${i}" ${i === cur ? "selected" : ""}>${i + 1}. ${s.name}</option>`).join("");
+      const stageSelects = modesFor(p.track).filter((m) => MODES[m].stages).map((m) =>
+        `<label class="col">${MODES[m].icon} ${MODES[m].name} <select data-f="stage" data-mode="${m}">${opt(stagesOf(m, p.track), progressOf(p, m).stage)}</select></label>`).join("");
       return `<fieldset data-id="${id}">
         <legend>${esc(p.avatar)} ${esc(p.name)}</legend>
         <label class="col">שם <input type="text" data-f="name" value="${esc(p.name)}" maxlength="16"></label>
-        <label class="col">דמות <select data-f="avatar">${["👧", "👦", "🦄", "🐯", "🦊", "🐼", "🦖", "🚀", "⚽", "🎨", "🐱", "🐶"].map((a) => `<option ${a === p.avatar ? "selected" : ""}>${a}</option>`).join("")}</select></label>
-        <label class="col">שלב בכפל וחילוק 1–10 <select data-f="facts">${opt(fs, p.progress.facts.stage)}</select></label>
-        <label class="col">שלב במאונך <select data-f="vertical">${opt(vs, p.progress.vertical.stage)}</select></label>
+        <label class="col">דמות <select data-f="avatar">${AVATARS.map(([a]) => `<option ${a === p.avatar ? "selected" : ""}>${a}</option>`).join("")}</select></label>
+        <details><summary>שלבים</summary>${stageSelects}</details>
         <label class="row"><span>⏱️ שעון מהירות (נותן בונוס, לא פוסל)</span><input type="checkbox" data-f="timer" ${p.settings.timer ? "checked" : ""}></label>
         <label class="row"><span>💡 כפתור רמז</span><input type="checkbox" data-f="hints" ${p.settings.hints ? "checked" : ""}></label>
         <label class="row"><span>📝 שורות ביניים בכפל דו-ספרתי במאונך</span><input type="checkbox" data-f="steps" ${p.settings.steps ? "checked" : ""}></label>
@@ -512,7 +571,7 @@ function openParent() {
         const f = el.dataset.f;
         if (f === "name") p.name = el.value.trim() || defaultProfile(p.id).name;
         else if (f === "avatar") p.avatar = el.value;
-        else if (f === "facts" || f === "vertical") p.progress[f] = { stage: Number(el.value), good: 0 };
+        else if (f === "stage") p.progress[el.dataset.mode] = { stage: Number(el.value), good: 0 };
         else p.settings[f] = el.checked;
         persist();
       })
@@ -607,6 +666,7 @@ function setupKeypad() {
   });
   $("#btn-quit").onclick = quitRound;
   $("#btn-hint").onclick = showHint;
+  $("#btn-next").onclick = () => game?.waiting && advance();
   $("#btn-scratch").onclick = () => {
     const on = !game.scratch.active;
     game.scratch.setActive(on);
@@ -637,3 +697,6 @@ function init() {
 }
 
 init();
+
+// Automated browser checks only (?debug): lets a test script read the current question.
+if (location.search.includes("debug")) window.__mathGame = () => game;
