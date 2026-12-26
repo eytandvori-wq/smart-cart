@@ -17,6 +17,21 @@ const ICONS = {
   seeker: '<circle cx="24" cy="27" r="9"/><path d="M17 23C12 9 5 7 0 9c4 2 4 5 6 7 1 5 5 8 10 10zM31 23C36 9 43 7 48 9c-4 2-4 5-6 7-1 5-5 8-10 10z"/>',
 };
 
+// ------------------------------------------------------------------ always landscape
+const app = $("app"); let turned = false, boxTop = 0;
+function layout() {
+  const W = innerWidth, H = innerHeight, upright = H > W, finger = matchMedia("(pointer: coarse)").matches;
+  turned = upright && finger;                       // phone held upright: turn the picture
+  const boxed = upright && !finger;                 // tall window on a computer: a wide strip in the middle
+  const w = turned ? H : W, h = turned ? W : boxed ? Math.min(H, Math.max(360, Math.round(W * 0.6))) : H;
+  boxTop = boxed ? (H - h) / 2 : 0;
+  app.classList.toggle("turned", turned); app.classList.toggle("boxed", boxed); app.classList.toggle("short", h <= 520);
+  app.style.setProperty("--w", w + "px"); app.style.setProperty("--h", h + "px");
+}
+/** Finger position in the game's own axes. */
+const local = (e) => (turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY - boxTop]);
+layout();
+
 // ------------------------------------------------------------------ menus
 const screens = [...document.querySelectorAll("#menu section")];
 function show(id) { for (const s of screens) s.hidden = s.id !== id; }
@@ -196,7 +211,7 @@ const ui = {
 
 // ------------------------------------------------------------------ touch and keyboard
 const stick = { id: null, x: 0, y: 0 }, keys = new Set(); let boostHeld = false, chargeAt = 0;
-function placeStick(x, y) { const el = $("stick"); if (x == null) { x = 96; y = innerHeight - 112; } stick.x = x; stick.y = y; el.style.transform = `translate3d(${x}px,${y}px,0)`; }
+function placeStick(x, y) { const el = $("stick"); if (x == null) { x = 96; y = view.h - 100; } stick.x = x; stick.y = y; el.style.transform = `translate3d(${x}px,${y}px,0)`; }
 function setStick(dx, dy) {
   const R = 52, d = Math.hypot(dx, dy), k = d > R ? R / d : 1; dx *= k; dy *= k;
   $("stick").firstChild.style.transform = `translate3d(${dx}px,${dy}px,0)`;
@@ -204,8 +219,8 @@ function setStick(dx, dy) {
 }
 function releaseAll() { stick.id = null; boostHeld = false; chargeAt = 0; keys.clear(); $("stick").classList.remove("on"); setStick(0, 0); if (match) { match.input.charge = 0; match.input.boost = false; } ui.pct("b-main", 0); document.querySelectorAll("#pad .down").forEach((b) => b.classList.remove("down")); }
 const touch = $("touch");
-touch.addEventListener("pointerdown", (e) => { if (stick.id !== null || mode !== "play") return; e.preventDefault(); stick.id = e.pointerId; try { touch.setPointerCapture(e.pointerId); } catch { /* already gone */ } placeStick(Math.max(70, Math.min(innerWidth - 70, e.clientX)), Math.max(70, Math.min(innerHeight - 70, e.clientY))); $("stick").classList.add("on"); setStick(0, 0); });
-touch.addEventListener("pointermove", (e) => { if (e.pointerId === stick.id) setStick(e.clientX - stick.x, e.clientY - stick.y); });
+touch.addEventListener("pointerdown", (e) => { if (stick.id !== null || mode !== "play") return; e.preventDefault(); stick.id = e.pointerId; try { touch.setPointerCapture(e.pointerId); } catch { /* already gone */ } const [x, y] = local(e); placeStick(Math.max(70, Math.min(view.w - 70, x)), Math.max(70, Math.min(view.h - 70, y))); $("stick").classList.add("on"); setStick(0, 0); });
+touch.addEventListener("pointermove", (e) => { if (e.pointerId === stick.id) { const [x, y] = local(e); setStick(x - stick.x, y - stick.y); } });
 for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) touch.addEventListener(n, (e) => { if (e.pointerId !== stick.id) return; stick.id = null; $("stick").classList.remove("on"); setStick(0, 0); placeStick(); });
 $("hud").addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
 document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -266,7 +281,7 @@ $("set-assist").onchange = (e) => { st.assist = e.target.checked; save(st); }; $
 $("reset").onclick = () => { if (!resetArmed) { resetArmed = true; $("reset").textContent = "כל ההתקדמות תימחק. לחיצה נוספת לאישור"; return; } Object.assign(st, defaults(), { sound: st.sound, invert: st.invert, assist: st.assist, length: st.length }); save(st); homeKey = ""; home(); };
 addEventListener("pointerdown", unlock, { capture: true }); addEventListener("pointerup", unlock, { capture: true });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); silence(); } last = 0; });
-let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!view) return; view.resize(); placeStick(); if (mode === "pause" || mode === "ready") view.draw(match, 0, false); }, 80); });
+let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!view) return; layout(); view.resize(); placeStick(); if (mode === "pause" || mode === "ready") view.draw(match, 0, false); }, 80); });
 
 setSound(st.sound);
 try {

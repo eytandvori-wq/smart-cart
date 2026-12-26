@@ -1,6 +1,6 @@
 // Offline support for the Quidditch game. Scope: this folder only.
 // Bump VERSION when files change so phones pick up the update.
-const VERSION = "quidditch-v1";
+const VERSION = "quidditch-v2";
 const FILES = [
   "./", "index.html", "manifest.webmanifest", "css/style.css",
   "js/main.js", "js/data.js", "js/storage.js", "js/sim.js", "js/render.js", "js/audio.js", "vendor/three.module.min.js",

@@ -11,11 +11,15 @@ h3{margin:0;font-size:16px;font-weight:700}p{margin:0}ol,ul,dl{margin:0;padding:
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #000}
 svg{display:block;fill:currentColor}
+/* The game is always landscape. On an upright phone the whole app is turned a quarter; js/main.js sets --w, --h and the classes. */
+#app{position:absolute;top:0;left:0;width:var(--w,100%);height:var(--h,100%);overflow:hidden;transform:translateZ(0);transform-origin:0 0}
+#app.turned{left:100%;transform:rotate(90deg);--pt:env(safe-area-inset-right,0px);--pb:env(safe-area-inset-left,0px);--pl:env(safe-area-inset-top,0px);--pr:env(safe-area-inset-bottom,0px)}
+#app.boxed{top:50%;transform:translateY(-50%)}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block}
 #menu section{position:fixed;inset:0}
 
 .full{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;text-align:center;padding:calc(20px + var(--pt)) calc(18px + var(--pr)) calc(20px + var(--pb)) calc(18px + var(--pl));background:rgba(23,18,15,.5);overflow-y:auto}
-.full h1{font-size:clamp(30px,8vw,46px);text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.full h1{font-size:clamp(30px,calc(var(--w,100vw)*0.08),46px);text-shadow:0 2px 0 rgba(0,0,0,.35)}
 #s-load{background:var(--coal)}
 .flags{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:min(100%,460px)}
 .flags button{background:linear-gradient(var(--a) 0 66%,var(--b) 66% 76%,var(--a) 76%);color:var(--i);min-height:150px;padding:0 8px 34px;font:400 23px/1.1 "Suez One",serif;clip-path:polygon(0 0,100% 0,100% 84%,50% 100%,0 84%);transition:transform .15s}
@@ -24,11 +28,11 @@ svg{display:block;fill:currentColor}
 
 #s-home{display:flex;flex-direction:column;justify-content:space-between}
 #s-home header{padding:calc(14px + var(--pt)) calc(18px + var(--pr)) 0 calc(18px + var(--pl));display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-#s-home h1{font-size:clamp(28px,8vw,40px);max-width:5.5em;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+#s-home h1{font-size:clamp(28px,calc(var(--w,100vw)*0.08),40px);max-width:5.5em;text-shadow:0 2px 10px rgba(0,0,0,.35)}
 nav{display:flex;gap:6px}
 nav button{display:grid;justify-items:center;gap:2px;font-size:13px;min-width:58px;min-height:52px;padding:6px 4px;background:rgba(23,18,15,.72);border-radius:12px}nav svg{width:22px;height:22px}
 .sheet{background:var(--c1);color:var(--ink);padding:16px calc(18px + var(--pr)) calc(16px + var(--pb)) calc(18px + var(--pl));display:grid;gap:9px;border-top:8px solid var(--c2);max-height:66%;overflow-y:auto}
-.next small{font-size:15px;opacity:.95}.next h2{font-size:clamp(23px,6.6vw,32px)}.next p{font-size:15px}
+.next small{font-size:15px;opacity:.95}.next h2{font-size:clamp(23px,calc(var(--w,100vw)*0.066),32px)}.next p{font-size:15px}
 #roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #roles button{display:grid;justify-items:center;gap:3px;padding:9px 2px 8px;border-radius:14px;background:rgba(0,0,0,.2);font-weight:700}
 #roles svg{width:38px;height:38px}
@@ -39,7 +43,7 @@ nav button{display:grid;justify-items:center;gap:2px;font-size:13px;min-width:58
 .big{background:var(--coal);color:#fff;font-size:25px;min-height:58px;border-radius:15px;width:100%;transition:transform .1s}.big:active{transform:scale(.98)}
 .plain{min-height:46px;width:100%;text-decoration:underline;text-underline-offset:4px}
 
-.panel{background:var(--coal);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:calc(16px + var(--pt)) max(18px,calc(50vw - 300px)) calc(30px + var(--pb));display:flex;flex-direction:column;gap:14px}
+.panel{background:var(--coal);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(16px + var(--pt)) max(18px,calc(calc(var(--w,100vw)*0.5) - 300px)) calc(30px + var(--pb));display:flex;flex-direction:column;gap:14px}
 .panel>*{flex:none}
 .panel h1{font-size:36px}.back{align-self:flex-start;min-height:44px;padding:0 18px;background:#3a302a;border-radius:12px}
 #map{display:grid;gap:4px}
@@ -78,7 +82,7 @@ dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}dl div{bac
 #race svg{position:absolute;left:50%;top:1px;width:40px;height:20px;margin-left:-20px;opacity:.35}#race.on svg{opacity:1}
 #pause{position:absolute;top:calc(8px + var(--pt));left:calc(10px + var(--pl));width:48px;height:48px;border-radius:12px;background:rgba(23,18,15,.72);display:grid;place-items:center}#pause svg{width:28px}
 #hint{position:absolute;top:calc(82px + var(--pt));left:50%;transform:translateX(-50%);background:rgba(23,18,15,.72);padding:3px 14px;border-radius:12px;font-size:15px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 24px)}#hint:empty{display:none}
-#banner{position:absolute;top:24%;left:0;right:0;text-align:center;font-size:clamp(34px,10vw,58px);pointer-events:none;opacity:0;text-shadow:0 3px 0 rgba(0,0,0,.45),0 0 18px rgba(0,0,0,.4);padding:0 12px}
+#banner{position:absolute;top:24%;left:0;right:0;text-align:center;font-size:clamp(34px,calc(var(--w,100vw)*0.1),58px);pointer-events:none;opacity:0;text-shadow:0 3px 0 rgba(0,0,0,.45),0 0 18px rgba(0,0,0,.4);padding:0 12px}
 #banner.go{animation:pop 1.5s both}
 @keyframes pop{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}20%,75%{opacity:1;transform:none}100%{opacity:0}}
 .mk{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;display:none}
@@ -97,14 +101,11 @@ dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}dl div{bac
 #b-boost{right:114px;bottom:0;width:74px;height:74px;font-size:16px;background:linear-gradient(to top,#1f6fb8 var(--v,100%),rgba(23,18,15,.74) 0)!important}
 #b-second{right:70px;bottom:112px;width:76px;height:76px;font-size:16px}
 
-@media(orientation:landscape){
   #s-home{flex-direction:row;align-items:stretch}
   #s-home header{flex-direction:column;order:2;align-items:flex-end;text-align:left;padding-bottom:calc(14px + var(--pb))}
   .sheet{width:min(54%,460px);max-height:none;height:100%;border-top:0;border-inline-end:8px solid var(--c2);align-content:center;padding-top:calc(12px + var(--pt));gap:7px;order:1}
   .flags{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,760px)}.flags.small{grid-template-columns:repeat(6,minmax(0,1fr))}
-}
-@media(max-height:480px){
-  .sheet{align-content:safe center;gap:8px;padding-top:calc(8px + var(--pt));padding-bottom:calc(8px + var(--pb))}.sheet h3,.next p{display:none}#roles svg{width:28px;height:28px}#roles button{padding:5px 2px}.big{min-height:48px;font-size:21px}.next h2{font-size:23px}
-  .flags button{min-height:120px}.card{padding:18px 18px 12px;gap:8px;width:min(100%,600px)}.card h2{font-size:26px}.card li{font-size:15.5px;margin-bottom:4px}#end-score{font-size:40px}dd{font-size:20px}#banner{top:22%}
-}
+  #map,#brooms{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}#map .cup{grid-column:1/-1}
+.short .sheet{align-content:safe center;gap:8px;padding-top:calc(8px + var(--pt));padding-bottom:calc(8px + var(--pb))}.short .sheet h3,.short .next p{display:none}.short #roles svg{width:28px;height:28px}.short #roles button{padding:5px 2px}.short .big{min-height:48px;font-size:21px}.short .next h2{font-size:23px}.short .flags button{min-height:120px}.short .card{padding:18px 18px 12px;gap:8px;width:min(100%,600px)}.short .card h2{font-size:26px}.short .card li{font-size:15.5px;margin-bottom:4px}.short #end-score{font-size:40px}.short dd{font-size:20px}.short #banner{top:22%}
+.short .full{gap:10px}.short .full h1{font-size:30px}.short .flags.small button{min-height:84px;padding-bottom:26px}.short #s-end .card{width:min(100%,680px);grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:8px 16px}.short #s-end small,.short #end-title{grid-column:1/-1}.short #end-prize{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px;padding:8px 14px}.short #end-prize .stick{height:24px}.short #end-prize .stick,.short #end-prize .bar{grid-column:auto}.short #stick{width:116px;height:116px;margin:-58px}
 @media(prefers-reduced-motion:reduce){#banner.go{animation:pop 1.5s both steps(1)}#m-warn{animation:none}*{transition:none!important}}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>גביע הקווידיץ'</title>
-<meta name="claude:search" content="A 3D Quidditch match game for phones, in Hebrew. Pick a position (keeper, beater, chaser or seeker) and a difficulty, fly a broom with a thumb joystick, win the school house cup and climb to the world championship with a national team, unlocking a faster broom after each win. A fan-made sports and flying arcade game with a low-poly stadium, works in portrait and landscape.">
+<meta name="claude:search" content="A 3D Quidditch match game for phones, in Hebrew. Pick a position (keeper, beater, chaser or seeker) and a difficulty, fly a broom with a thumb joystick, win the school house cup and climb to the world championship with a national team, unlocking a faster broom after each win. A fan-made sports and flying arcade game with a low-poly stadium, always played in landscape, turning itself sideways on an upright phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#17120f">
 <meta name="description" content="משחק קווידיץ' תלת־ממדי לטלפון: שומר, חובט, רודף או מחפש">
@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="app">
 <canvas id="view" aria-hidden="true"></canvas>
 
 <div id="hud" hidden>
@@ -90,6 +91,7 @@
   <section id="s-end" class="over" hidden><div class="card"><small id="end-how"></small><h2 id="end-title"></h2><p id="end-score" dir="ltr"></p><dl id="end-stats"></dl><div id="end-prize"></div><button id="end-go" class="big"></button><button id="end-home" class="plain">למסך הראשי</button></div></section>
   <section id="s-fail" class="full" hidden><h1>אי אפשר להציג את המשחק</h1><p>הדפדפן הזה לא תומך בגרפיקה תלת־ממדית (WebGL). כדאי לנסות ב-Chrome או ב-Safari מעודכנים.</p></section>
 </main>
+</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
