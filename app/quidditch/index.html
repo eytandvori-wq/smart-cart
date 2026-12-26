@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>גביע הקווידיץ'</title>
+<meta name="claude:search" content="A 3D Quidditch match game for phones, in Hebrew. Pick a position (keeper, beater, chaser or seeker) and a difficulty, fly a broom with a thumb joystick, win the school house cup and climb to the world championship with a national team, unlocking a faster broom after each win. A fan-made sports and flying arcade game with a low-poly stadium, works in portrait and landscape.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#17120f">
+<meta name="description" content="משחק קווידיץ' תלת־ממדי לטלפון: שומר, חובט, רודף או מחפש">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="קווידיץ'">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+
+<div id="hud" hidden>
+  <div id="touch" aria-hidden="true"></div>
+  <div id="plate">
+    <div class="side me"><span id="n0"></span><b id="s0">0</b></div>
+    <div class="side foe"><b id="s1">0</b><span id="n1"></span></div>
+    <div id="race"><i id="r0"></i><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M16 10C10 1 4 1 0 4c5 0 8 4 14 8zM24 10C30 1 36 1 40 4c-5 0-8 4-14 8z" fill="#fff"/><circle cx="20" cy="11" r="6" fill="#ffd23e"/></svg><i id="r1"></i></div>
+  </div>
+  <button id="pause" aria-label="הפסקה"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+  <p id="hint" role="status"></p>
+  <p id="banner" aria-live="polite"></p>
+  <div id="m-obj" class="mk"><svg viewBox="0 0 40 40"><path d="M20 3 35 31 20 24 5 31z"/></svg></div>
+  <div id="m-aim" class="mk"><svg viewBox="0 0 60 60"><path d="M4 18V4h14M42 4h14v14M56 42v14H42M18 56H4V42" fill="none" stroke-width="5"/></svg></div>
+  <div id="m-ring" class="mk"></div>
+  <div id="m-warn" class="mk"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><path d="M17 9h6l-1 14h-4zM18 26h4v4h-4z" fill="#fff"/></svg></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="pad">
+    <button id="b-main"><span></span></button>
+    <button id="b-second"><span></span></button>
+    <button id="b-boost"><span>האצה</span></button>
+  </div>
+</div>
+
+<main id="menu">
+  <section id="s-load" class="full"><h1>גביע הקווידיץ'</h1><p>מכינים את המגרש…</p></section>
+
+  <section id="s-house" class="full" hidden>
+    <h1>לאיזה בית המצנפת שולחת אותך?</h1>
+    <div id="houses" class="flags"></div>
+  </section>
+
+  <section id="s-nation" class="full" hidden>
+    <h1>עולים למונדיאל!</h1><p>עם איזו נבחרת יוצאים לדרך?</p>
+    <div id="nations" class="flags small"></div>
+  </section>
+
+  <section id="s-home" hidden>
+    <header><h1>גביע הקווידיץ'</h1>
+      <nav>
+        <button id="go-map"><svg viewBox="0 0 24 24"><path d="M6 3h12v2h3v4a4 4 0 0 1-4 4 5 5 0 0 1-4 3v2h4v3H7v-3h4v-2a5 5 0 0 1-4-3 4 4 0 0 1-4-4V5h3zM5 7v2a2 2 0 0 0 1 2V7zm14 0h-1v4a2 2 0 0 0 1-2z"/></svg>המסלול</button>
+        <button id="go-brooms"><svg viewBox="0 0 24 24"><path d="M21 3 11 11l2 2zM10 12 3 15l-1 7 7-1 3-7z"/></svg>מטאטאים</button>
+        <button id="go-set"><svg viewBox="0 0 24 24"><path d="M4 6h9v2H4zM17 6h3v2h-3zM14 4h2v6h-2zM4 16h3v2H4zM11 16h9v2h-9zM8 14h2v6H8z"/></svg>הגדרות</button>
+      </nav>
+    </header>
+    <div class="sheet">
+      <div class="next"><small id="h-cup"></small><h2 id="h-match"></h2><p id="h-broom"></p></div>
+      <h3 id="l-role">באיזה תפקיד משחקים?</h3>
+      <div id="roles" role="radiogroup" aria-labelledby="l-role"></div>
+      <p id="role-goal"></p>
+      <h3 id="l-diff">רמת קושי</h3>
+      <div id="diffs" class="seg" role="radiogroup" aria-labelledby="l-diff"></div>
+      <button id="play" class="big">למגרש</button>
+    </div>
+  </section>
+
+  <section id="s-map" class="panel" hidden><button class="back">חזרה</button><h1>הדרך לגביע</h1><ol id="map"></ol></section>
+  <section id="s-brooms" class="panel" hidden><button class="back">חזרה</button><h1>המטאטאים</h1><p>כל ניצחון במסלול פותח מטאטא מהיר וזריז יותר. תמיד טסים על הטוב ביותר.</p><ol id="brooms"></ol></section>
+  <section id="s-set" class="panel" hidden><button class="back">חזרה</button><h1>הגדרות</h1>
+    <label class="row">צלילים<input type="checkbox" id="set-sound"></label>
+    <label class="row">טיסה אוטומטית כשעוזבים את הג'ויסטיק<input type="checkbox" id="set-assist"></label>
+    <label class="row">היפוך מעלה ומטה<input type="checkbox" id="set-invert"></label>
+    <h3 id="l-len">אורך משחק</h3><div id="lens" class="seg" role="radiogroup" aria-labelledby="l-len"></div>
+    <h3>הסטטיסטיקה שלי</h3><dl id="stats"></dl>
+    <button id="reset" class="plain">התחלת קריירה חדשה</button>
+    <p class="fine">משחק מעריצים לא רשמי. אינו קשור לבעלי הזכויות של הארי פוטר.</p>
+  </section>
+
+  <section id="s-how" class="over" hidden><div class="card"><small id="how-vs"></small><h2 id="how-role"></h2><ul id="how-list"></ul><button id="how-go" class="big">שורקים לפתיחה</button></div></section>
+  <section id="s-pause" class="over" hidden><div class="card"><h2>הפסקה</h2><ul id="pause-list"></ul><button id="resume" class="big">ממשיכים</button><button id="quit" class="plain">יציאה מהמשחק</button></div></section>
+  <section id="s-end" class="over" hidden><div class="card"><small id="end-how"></small><h2 id="end-title"></h2><p id="end-score" dir="ltr"></p><dl id="end-stats"></dl><div id="end-prize"></div><button id="end-go" class="big"></button><button id="end-home" class="plain">למסך הראשי</button></div></section>
+  <section id="s-fail" class="full" hidden><h1>אי אפשר להציג את המשחק</h1><p>הדפדפן הזה לא תומך בגרפיקה תלת־ממדית (WebGL). כדאי לנסות ב-Chrome או ב-Safari מעודכנים.</p></section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
